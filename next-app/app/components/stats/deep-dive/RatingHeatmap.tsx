@@ -5,8 +5,11 @@ import { DailyRatingStatsResponse } from '@/hooks/useRatings';
 
 export default function RatingHeatmap({
   history,
+  embedded = false,
 }: {
   history: DailyRatingStatsResponse['history'];
+  /** Drop the card chrome and title, for use inside another section. */
+  embedded?: boolean;
 }) {
   const dataMap = useMemo(() => {
     const map = new Map<string, number>();
@@ -59,8 +62,14 @@ export default function RatingHeatmap({
   };
 
   return (
-    <div className="bg-card border rounded-xl p-4 md:p-6 flex flex-col w-full overflow-hidden">
-      <h3 className="text-lg font-bold mb-4">Rating Heatmap</h3>
+    <div
+      className={
+        embedded
+          ? 'flex flex-col w-full overflow-hidden'
+          : 'bg-card border rounded-xl p-4 md:p-6 flex flex-col w-full overflow-hidden'
+      }
+    >
+      {!embedded && <h3 className="text-lg font-bold mb-4">Rating Heatmap</h3>}
       <div className="overflow-x-auto custom-scrollbar pb-2">
         <div className="flex gap-1 min-w-max">
           {weeks.map((week, wIdx) => (
