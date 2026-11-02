@@ -13,6 +13,7 @@ import {
   Settings,
   Menu,
   Lock,
+  NotebookPen,
 } from 'lucide-react';
 import { useEffect } from 'react';
 import { useAuthStore } from '@/store/useAuthStore';
@@ -25,6 +26,7 @@ import { LogOut } from 'lucide-react';
 const navItems = [
   { href: '/', label: 'Dashboard', icon: Home },
   { href: '/pomodoro', label: 'Timer', icon: Timer },
+  { href: '/review', label: 'Review', icon: NotebookPen },
   { href: '/habits', label: 'Habits', icon: CheckCircle },
   { href: '/todo', label: 'Workspace', icon: ListChecks },
   { href: '/stats', label: 'Stats', icon: BarChart },
@@ -106,7 +108,7 @@ export default function Navigation({ mounted }: { mounted: boolean }) {
               return (
                 <div
                   key={item.href}
-                  className={`flex flex-col items-center gap-1 p-2 max-lg:landscape:p-1.5 rounded-xl opacity-40 cursor-not-allowed select-none ${isActive ? 'text-primary bg-primary/10' : 'text-muted-foreground'}`}
+                  className={`flex flex-col items-center gap-1 px-1.5 py-2 max-lg:landscape:p-1.5 rounded-xl opacity-40 cursor-not-allowed select-none ${isActive ? 'text-primary bg-primary/10' : 'text-muted-foreground'}`}
                   title="Navigation locked during onboarding"
                 >
                   <item.icon className="h-5 w-5" />
@@ -117,7 +119,7 @@ export default function Navigation({ mounted }: { mounted: boolean }) {
             return (
               <Link key={item.href} href={item.href}>
                 <div
-                  className={`flex flex-col items-center gap-1 p-2 max-lg:landscape:p-1.5 rounded-xl transition-colors ${isActive ? 'text-primary bg-primary/10' : 'text-muted-foreground'}`}
+                  className={`flex flex-col items-center gap-1 px-1.5 py-2 max-lg:landscape:p-1.5 rounded-xl transition-colors ${isActive ? 'text-primary bg-primary/10' : 'text-muted-foreground'}`}
                 >
                   <item.icon className="h-5 w-5" />
                   <span className="text-[10px] max-lg:landscape:hidden">{item.label}</span>
