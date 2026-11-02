@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { CalendarCheck, History } from 'lucide-react';
+import { BarChart3, CalendarCheck, History } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useDailyRatingStats } from '@/hooks/useRatings';
 import { getLocalIsoDate } from '@/lib/utils';
@@ -11,20 +11,7 @@ import {
   hasReviewContent,
 } from '../components/Home/DailyRating/DailyRatingHistory';
 import { CollapsibleSection } from './components/CollapsibleSection';
-
-const formatAverage = (avg: number | undefined) => (avg ? avg.toFixed(1) : '-');
-
-function StatTile({ label, value, suffix }: { label: string; value: string; suffix?: string }) {
-  return (
-    <div className="flex flex-col bg-card border rounded-xl p-3 items-center justify-center min-w-0">
-      <span className="text-xs text-muted-foreground truncate">{label}</span>
-      <div className="flex items-center gap-1 mt-1">
-        <span className="font-bold text-lg tabular-nums">{value}</span>
-        {suffix && <span className="text-xs text-muted-foreground">{suffix}</span>}
-      </div>
-    </div>
-  );
-}
+import { ReviewStats } from './components/ReviewStats';
 
 export default function ReviewPage() {
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
@@ -32,7 +19,6 @@ export default function ReviewPage() {
 
   const selectedDateStr = getLocalIsoDate(selectedDate);
   const isToday = selectedDateStr === getLocalIsoDate(new Date());
-  const reviewedDays = stats?.history.filter((e) => e.rating > 0).length ?? 0;
   const reviewCount = stats?.history.filter(hasReviewContent).length ?? 0;
 
   const openDate = (date: Date) => {
@@ -64,15 +50,9 @@ export default function ReviewPage() {
       </section>
 
       <aside className="lg:w-80 xl:w-96 shrink-0 flex flex-col gap-4 min-h-0 lg:h-full lg:overflow-y-auto custom-scrollbar">
-        <div className="grid grid-cols-3 gap-3 shrink-0">
-          <StatTile label="7-Day Avg" value={formatAverage(stats?.weeklyAverage)} suffix="/ 5" />
-          <StatTile
-            label="21-Day Avg"
-            value={formatAverage(stats?.twentyOneDayAverage)}
-            suffix="/ 5"
-          />
-          <StatTile label="Rated (90d)" value={String(reviewedDays)} />
-        </div>
+        <CollapsibleSection title="Stats" icon={BarChart3}>
+          <ReviewStats stats={stats} />
+        </CollapsibleSection>
 
         <CollapsibleSection
           title="Past Reviews"
