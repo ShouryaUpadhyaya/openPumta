@@ -2,7 +2,7 @@ import React from 'react';
 import { Star } from 'lucide-react';
 import { TabsContent } from '@/components/ui/tabs';
 import { DailyRatingStatsResponse } from '@/hooks/useRatings';
-import { cn, getLocalIsoDate } from '@/lib/utils';
+import { cn, parseLocalIsoDate } from '@/lib/utils';
 
 export interface DailyRatingHistoryListProps {
   history: DailyRatingStatsResponse['history'] | undefined;
@@ -33,8 +33,10 @@ export function DailyRatingHistoryList({
   return (
     <div className="flex flex-col gap-3">
       {entries.map((entry) => {
-        const date = new Date(entry.date);
-        const dateStr = getLocalIsoDate(date);
+        // The server sends the review's calendar day as UTC midnight; read the
+        // YYYY-MM-DD part as a local date so it isn't a day early west of UTC.
+        const dateStr = entry.date.slice(0, 10);
+        const date = parseLocalIsoDate(dateStr);
 
         let journalText = '';
         if (entry.content && !Array.isArray(entry.content)) {
