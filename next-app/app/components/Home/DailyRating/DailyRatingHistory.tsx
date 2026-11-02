@@ -4,6 +4,12 @@ import { TabsContent } from '@/components/ui/tabs';
 import { DailyRatingStatsResponse } from '@/hooks/useRatings';
 import { cn, parseLocalIsoDate } from '@/lib/utils';
 
+type HistoryEntry = DailyRatingStatsResponse['history'][number];
+
+/** Whether a history entry has anything to show (a rating, a journal or a legacy note). */
+export const hasReviewContent = (e: HistoryEntry) =>
+  e.rating > 0 || (e.content && !Array.isArray(e.content)) || !!e.description;
+
 export interface DailyRatingHistoryListProps {
   history: DailyRatingStatsResponse['history'] | undefined;
   onSelectHistory?: (date: Date) => void;
@@ -18,9 +24,7 @@ export function DailyRatingHistoryList({
   selectedDateStr,
   limit = 21,
 }: DailyRatingHistoryListProps) {
-  const entries = (history ?? [])
-    .filter((e) => e.rating > 0 || (e.content && !Array.isArray(e.content)) || e.description)
-    .slice(0, limit);
+  const entries = (history ?? []).filter(hasReviewContent).slice(0, limit);
 
   if (!entries.length) {
     return (
