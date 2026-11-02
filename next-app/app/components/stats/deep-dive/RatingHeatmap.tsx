@@ -1,11 +1,16 @@
 import React, { useMemo } from 'react';
 import { getLocalIsoDate } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { DailyRatingStatsResponse } from '@/hooks/useRatings';
 
-export default function RatingHeatmap({ history }: { history: any[] }) {
+export default function RatingHeatmap({
+  history,
+}: {
+  history: DailyRatingStatsResponse['history'];
+}) {
   const dataMap = useMemo(() => {
     const map = new Map<string, number>();
-    (history || []).forEach(h => {
+    (history || []).forEach((h) => {
       if (h.rating > 0) {
         map.set(getLocalIsoDate(new Date(h.date)), h.rating);
       }
@@ -19,11 +24,11 @@ export default function RatingHeatmap({ history }: { history: any[] }) {
     // Start 90 days ago
     const startDate = new Date();
     startDate.setDate(endDate.getDate() - 89);
-    
+
     // Adjust startDate to the previous Sunday
     startDate.setDate(startDate.getDate() - startDate.getDay());
 
-    let currDate = new Date(startDate);
+    const currDate = new Date(startDate);
     while (currDate <= endDate) {
       const week = [];
       for (let i = 0; i < 7; i++) {
@@ -31,7 +36,7 @@ export default function RatingHeatmap({ history }: { history: any[] }) {
         if (currDate <= endDate) {
           week.push({
             date: dStr,
-            rating: dataMap.get(dStr) || 0
+            rating: dataMap.get(dStr) || 0,
           });
         } else {
           week.push({ date: dStr, rating: -1 }); // future
@@ -60,12 +65,12 @@ export default function RatingHeatmap({ history }: { history: any[] }) {
         <div className="flex gap-1 min-w-max">
           {weeks.map((week, wIdx) => (
             <div key={wIdx} className="flex flex-col gap-1">
-              {week.map((day, dIdx) => (
+              {week.map((day, dIdx) =>
                 day.rating !== -1 ? (
                   <TooltipProvider key={dIdx}>
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <div 
+                        <div
                           className={`w-3 h-3 md:w-4 md:h-4 rounded-sm ${getColor(day.rating)} border border-border/10 cursor-pointer hover:border-foreground/30 transition-colors`}
                         />
                       </TooltipTrigger>
@@ -79,8 +84,8 @@ export default function RatingHeatmap({ history }: { history: any[] }) {
                   </TooltipProvider>
                 ) : (
                   <div key={dIdx} className="w-3 h-3 md:w-4 md:h-4" />
-                )
-              ))}
+                ),
+              )}
             </div>
           ))}
         </div>
