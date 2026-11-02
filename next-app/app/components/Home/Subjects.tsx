@@ -81,12 +81,15 @@ function Subjects() {
           </div>
         </div>
 
-        <div className="flex my-2 justify-between items-end gap-1.5 pt-1 max-lg:landscape:hidden">
-          <p className="text-xs sm:text-sm font-medium text-muted-foreground">Total today:</p>
-          <span className="font-mono text-lg sm:text-2xl font-semibold leading-none tracking-tight text-foreground">
-            {totalTrackedFormatted}
-          </span>
-        </div>
+        {/* Nothing to total before the first subject exists */}
+        {activeSubjects.length > 0 && (
+          <div className="flex my-2 justify-between items-end gap-1.5 pt-1 max-lg:landscape:hidden">
+            <p className="text-xs sm:text-sm font-medium text-muted-foreground">Total today:</p>
+            <span className="font-mono text-lg sm:text-2xl font-semibold leading-none tracking-tight text-foreground">
+              {totalTrackedFormatted}
+            </span>
+          </div>
+        )}
       </div>
       <div className="flex-1 overflow-hidden flex flex-col rounded-lg border border-border mt-2">
         {!isLoading && activeSubjects.length === 0 && (
