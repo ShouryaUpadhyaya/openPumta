@@ -18,8 +18,10 @@ const createOrUpdateDailyRating = asyncHandler(async (req: Request, res: Respons
     throw new ApiError(400, 'Rating must be between 1 and 5');
   }
 
+  // date is "YYYY-MM-DD", which parses as UTC midnight; truncate in UTC too so the
+  // @db.Date column gets that calendar day whatever timezone the server runs in.
   const targetDate = date ? new Date(date) : new Date();
-  targetDate.setHours(0, 0, 0, 0);
+  targetDate.setUTCHours(0, 0, 0, 0);
 
   const existingRating = await prisma.dailyRating.findUnique({
     where: {
@@ -66,7 +68,7 @@ const getDailyRatingByDate = asyncHandler(async (req: Request, res: Response) =>
   }
 
   const targetDate = dateStr ? new Date(dateStr) : new Date();
-  targetDate.setHours(0, 0, 0, 0);
+  targetDate.setUTCHours(0, 0, 0, 0);
 
   const dailyRating = await prisma.dailyRating.findUnique({
     where: {
@@ -131,7 +133,7 @@ const getDailyRatingStats = asyncHandler(async (req: Request, res: Response) => 
 
   // Get today's rating
   const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  today.setUTCHours(0, 0, 0, 0);
 
   const todayRating = await prisma.dailyRating.findUnique({
     where: {
