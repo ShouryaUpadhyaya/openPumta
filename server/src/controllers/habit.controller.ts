@@ -4,6 +4,15 @@ import asyncHandler from '../utils/asyncHandler.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { ApiError } from '../utils/ApiError.js';
 import { startOfDay, endOfDay, setHours as setDateHours } from 'date-fns';
+import { isValidHHMM } from '../notifications/time.js';
+
+// "HH:MM" sets a daily reminder, null/"" clears it, undefined leaves it unchanged
+const parseReminderTime = (value: unknown): string | null | undefined => {
+  if (value === undefined) return undefined;
+  if (value === null || value === '') return null;
+  if (!isValidHHMM(value)) throw new ApiError(400, 'reminderTime must be in HH:MM format');
+  return value;
+};
 
 // Keep only subject IDs that belong to this user, so a habit can't be linked to someone else's subject
 const filterOwnedSubjectIds = async (userId: number, ids: unknown[]): Promise<number[]> => {
@@ -49,6 +58,7 @@ const getAllHabits = asyncHandler(async (req: Request, res: Response) => {
 
 const createHabit = asyncHandler(async (req: Request, res: Response) => {
   const { name, description, difficulty, subjectIds, autoCompleteTime, badDayPlan } = req.body;
+  const reminderTime = parseReminderTime(req.body.reminderTime);
   const userId = req.user?.id;
 
   if (!userId || !name) {
@@ -90,6 +100,7 @@ const createHabit = asyncHandler(async (req: Request, res: Response) => {
         description: description || existing.description,
         difficulty: difficulty || existing.difficulty,
         badDayPlan: badDayPlan !== undefined ? badDayPlan || null : existing.badDayPlan,
+        reminderTime: reminderTime !== undefined ? reminderTime : existing.reminderTime,
         subjects:
           parsedSubjectIds.length > 0
             ? { set: parsedSubjectIds.map((id) => ({ id })) }
@@ -119,6 +130,7 @@ const createHabit = asyncHandler(async (req: Request, res: Response) => {
       description: description || '',
       difficulty: difficulty || 'MID',
       badDayPlan: badDayPlan || null,
+      reminderTime: reminderTime ?? null,
       subjects:
         parsedSubjectIds.length > 0
           ? { connect: parsedSubjectIds.map((id) => ({ id })) }
@@ -138,6 +150,7 @@ const updateHabit = asyncHandler(async (req: Request, res: Response) => {
   const { id } = req.params;
   const { name, description, difficulty, subjectIds, deleted, autoCompleteTime, badDayPlan } =
     req.body;
+  const reminderTime = parseReminderTime(req.body.reminderTime);
   const idNum = Number(id);
   const userId = req.user?.id;
 
@@ -174,6 +187,7 @@ const updateHabit = asyncHandler(async (req: Request, res: Response) => {
       ...(description !== undefined && { description }),
       ...(difficulty !== undefined && { difficulty }),
       ...(badDayPlan !== undefined && { badDayPlan }),
+      ...(reminderTime !== undefined && { reminderTime }),
       ...(resolvedSubjects !== undefined && { subjects: resolvedSubjects }),
       ...(resolvedAutoCompleteTime !== undefined && { autoCompleteTime: resolvedAutoCompleteTime }),
       ...(deleted !== undefined && { deleted, deletedAt: deleted ? new Date() : null }),

@@ -12,6 +12,8 @@ import aiRoute from './routes/ai.route.js';
 import spaceRoute from './routes/space.route.js';
 import textboxRoute from './routes/textbox.route.js';
 import demoRoute from './routes/demo.route.js';
+import notificationRoute from './routes/notification.route.js';
+import telegramRoute from './routes/telegram.route.js';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import passport from 'passport';
@@ -20,6 +22,8 @@ import { ApiResponse } from './utils/ApiResponse.js';
 import { connectRedis } from './config/redis.js';
 import { invalidateStatsOnWrite } from './middlewares/statsCache.middleware.js';
 import { apiLimiter } from './middlewares/rateLimit.middleware.js';
+import { startReminderScheduler } from './notifications/reminders.js';
+import { startTelegramBot } from './notifications/telegramBot.js';
 
 let app = express();
 
@@ -58,8 +62,13 @@ app.use('/api/daily-rating', dailyRatingRoute);
 app.use('/api/export', exportRoute);
 app.use('/api/ai', aiRoute);
 app.use('/api/demo', invalidateStatsOnWrite, demoRoute);
+app.use('/api/notifications', notificationRoute);
+app.use('/api/telegram', telegramRoute);
 // Workspace routes
 app.use('/api/spaces', spaceRoute);
 app.use('/api/spaces/:spaceId/textboxes', textboxRoute);
 
 app.use(errorHandler);
+
+startReminderScheduler();
+void startTelegramBot();
