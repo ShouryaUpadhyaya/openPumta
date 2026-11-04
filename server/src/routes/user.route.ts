@@ -5,7 +5,6 @@ import {
   updateUser,
   getLifetimeFocusTime,
   savePushToken,
-  testPushNotification,
 } from '../controllers/user.controller.js';
 const router = express.Router();
 
@@ -14,7 +13,6 @@ router.use(passport.authenticate('jwt', { session: false }));
 router
   .delete('/', deleteUser)
   .post('/push-token', savePushToken)
-  .post('/push-test', testPushNotification)
   .get('/lifetime-focus', getLifetimeFocusTime)
   .patch('/:id', updateUser)
   .delete('/:id', deleteUser);

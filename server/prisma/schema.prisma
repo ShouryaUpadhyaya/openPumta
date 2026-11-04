@@ -19,6 +19,14 @@ model User {
   name         String?
   avatarUrl    String?
   expoPushToken String?
+  // Reminders: times are local "HH:MM" in `timezone` (IANA, synced from the browser)
+  timezone             String  @default("UTC")
+  reviewReminderTime   String?
+  telegramChatId       String? @unique
+  ntfyTopic            String? @unique
+  pushRemindersEnabled Boolean @default(true)
+  telegramLinkCodes    TelegramLinkCode[]
+  reminderDeliveries   ReminderDelivery[]
   isGuest      Boolean       @default(false)
   subjects     Subject[]
   habits       Habit[]
@@ -116,6 +124,7 @@ model Habit {
   difficulty       difficulty     @default(MID)
   autoCompleteTime Int?
   badDayPlan       String?
+  reminderTime     String? // local "HH:MM"; null = no reminder
   deleted          Boolean        @default(false)
   deletedAt        DateTime?
   log              HabitTimeLog[]
@@ -189,4 +198,28 @@ model TextBox {
 
   @@index([spaceId])
   @@index([spaceId, deleted])
+}
+
+// Single-use code behind the t.me/<bot>?start=<code> link that connects a Telegram chat
+model TelegramLinkCode {
+  code      String   @id
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+// One row per reminder sent; the unique key is what stops a reminder going out twice
+model ReminderDelivery {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  key       String // "review" or "habit:<id>"
+  localDate String // "YYYY-MM-DD" in the user's timezone
+  createdAt DateTime @default(now())
+
+  @@unique([userId, key, localDate])
+  @@index([createdAt])
 }
