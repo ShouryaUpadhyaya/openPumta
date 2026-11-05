@@ -43,6 +43,11 @@ The point is that you can explain and rebuild everything here. Rules:
 
 So no notification is delivered today — a clean slate.
 
+> **Update (2026-11-10):** Phases 1–2 (Telegram + Android reminders) were built directly in the
+> Node API instead of a Python service — see [NOTIFICATIONS.md](./NOTIFICATIONS.md). The table
+> above describes the state before that. Phase 3 onwards can still live in `ai-service/` and
+> read the new `Habit.reminderTime`, `User.timezone` and `ReminderDelivery` data.
+
 ---
 
 ## 2. Target architecture
@@ -319,8 +324,8 @@ confirmation steps for actions, audit logs.
 ## 5. Milestone checklist
 
 - [ ] P0 Flask service + tests in docker-compose
-- [ ] P1 Telegram linked; daily review reminder (idempotent, timezone-correct)
-- [ ] P2 Habit reminders; Android app push working; push-token bug fixed
+- [x] P1 Telegram linked; daily review reminder (idempotent, timezone-correct) — in Node, see NOTIFICATIONS.md
+- [x] P2 Habit reminders; Android app push working; push-token bug fixed — plus ntfy; Android push still needs FCM credentials
 - [ ] P3 Personalised reminder text with fallback
 - [ ] P4 Semantic journal search on pgvector, user-isolated
 - [ ] P5 RAG `/ask` with citations, eval ≥80% hit-rate@5
