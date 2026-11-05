@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils';
 import { Plus, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { DIFFICULTY_OPTIONS } from './constants';
+import { ReminderTimeField } from './ReminderTimeField';
 
 export function AddHabitDialog({
   habitsCount,
@@ -33,6 +34,7 @@ export function AddHabitDialog({
   const [selectedDifficulty, setSelectedDifficulty] = useState<HabitDifficulty>('MID');
   const [addAutoCompleteMins, setAddAutoCompleteMins] = useState<string>('2');
   const [addBadDayPlan, setAddBadDayPlan] = useState('');
+  const [addReminderTime, setAddReminderTime] = useState<string | null>(null);
 
   const createHabit = useCreateHabit();
   const { data: archived } = useArchivedHabits();
@@ -53,6 +55,7 @@ export function AddHabitDialog({
     setSelectedDifficulty('MID');
     setAddAutoCompleteMins('2');
     setAddBadDayPlan('');
+    setAddReminderTime(null);
   };
 
   const toggleSubject = (id: number) => {
@@ -76,6 +79,7 @@ export function AddHabitDialog({
         difficulty: selectedDifficulty,
         subjectIds: selectedSubjectIds.length > 0 ? selectedSubjectIds : undefined,
         badDayPlan: addBadDayPlan.trim() || undefined,
+        reminderTime: addReminderTime,
         autoCompleteTime:
           selectedSubjectIds.length > 0 && addAutoCompleteMins
             ? Math.max(1, parseInt(addAutoCompleteMins)) * 60
@@ -252,6 +256,8 @@ export function AddHabitDialog({
                 className="bg-muted/30 border-muted-foreground/20 focus-visible:ring-primary"
               />
             </div>
+
+            <ReminderTimeField value={addReminderTime} onChange={setAddReminderTime} />
           </div>
 
           <DialogFooter className="p-6 pt-0 gap-2 shrink-0 sm:gap-2">

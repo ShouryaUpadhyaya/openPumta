@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils';
 import { useUpdateHabit, HabitDifficulty, Habit } from '@/hooks/useHabits';
 import { toast } from 'sonner';
 import { DIFFICULTY_OPTIONS } from './constants';
+import { ReminderTimeField } from '@/app/components/Habits/ReminderTimeField';
 
 interface EditHabitDialogProps {
   habit: Habit | null;
@@ -31,6 +32,7 @@ export function EditHabitDialog({ habit, isOpen, onOpenChange, subjects }: EditH
   const [selectedSubjectIds, setSelectedSubjectIds] = useState<number[]>([]);
   const [editAutoCompleteMins, setEditAutoCompleteMins] = useState<string>('');
   const [editBadDayPlan, setEditBadDayPlan] = useState('');
+  const [editReminderTime, setEditReminderTime] = useState<string | null>(null);
 
   const activeSubjects = useMemo(() => subjects?.filter((s) => !s.deleted) ?? [], [subjects]);
 
@@ -43,6 +45,7 @@ export function EditHabitDialog({ habit, isOpen, onOpenChange, subjects }: EditH
         habit.autoCompleteTime ? String(Math.floor(habit.autoCompleteTime / 60)) : '',
       );
       setEditBadDayPlan(habit.badDayPlan || '');
+      setEditReminderTime(habit.reminderTime ?? null);
     }
   }, [habit, isOpen]);
 
@@ -63,6 +66,7 @@ export function EditHabitDialog({ habit, isOpen, onOpenChange, subjects }: EditH
         difficulty: editDifficulty,
         subjectIds: selectedSubjectIds,
         badDayPlan: editBadDayPlan.trim() || null,
+        reminderTime: editReminderTime,
         autoCompleteTime:
           selectedSubjectIds.length > 0 && editAutoCompleteMins
             ? Math.max(1, parseInt(editAutoCompleteMins)) * 60
@@ -80,7 +84,7 @@ export function EditHabitDialog({ habit, isOpen, onOpenChange, subjects }: EditH
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-sm rounded-2xl">
+      <DialogContent className="max-w-sm rounded-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Edit Habit</DialogTitle>
         </DialogHeader>
@@ -187,6 +191,8 @@ export function EditHabitDialog({ habit, isOpen, onOpenChange, subjects }: EditH
               onChange={(e) => setEditBadDayPlan(e.target.value)}
             />
           </div>
+
+          <ReminderTimeField value={editReminderTime} onChange={setEditReminderTime} />
 
           <DialogFooter className="gap-2 sm:gap-0 mt-1">
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>

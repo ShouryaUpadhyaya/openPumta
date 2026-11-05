@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 import { GeneralSettings } from '@/components/settings/GeneralSettings';
 import { AutomationSettings } from '@/components/settings/AutomationSettings';
 import { AccountPreferences } from '@/components/settings/AccountPreferences';
+import { NotificationSettings } from '@/components/settings/NotificationSettings';
 import { DurationsSettings } from '@/components/settings/DurationsSettings';
 import { ThemeColorsSettings } from '@/components/settings/ThemeColorsSettings';
 import { ChartThemeSection } from '@/components/settings/ChartThemeSection';
@@ -103,6 +104,7 @@ export default function SettingsPage() {
         <WorkspaceSettings />
         <AutomationSettings />
         <AccountPreferences />
+        <NotificationSettings />
         <DurationsSettings work={work} shortBreak={shortBreak} longBreak={longBreak} />
 
         <ThemeColorsSettings

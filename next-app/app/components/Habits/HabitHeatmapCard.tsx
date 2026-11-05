@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Pencil, Trash2, MoreVertical } from 'lucide-react';
+import { Bell, Pencil, Trash2, MoreVertical } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -90,6 +90,15 @@ export function HabitHeatmapCard({
                   {linkedSubject.name}
                 </span>
               </>
+            )}
+            {habit.reminderTime && (
+              <span
+                className="flex items-center gap-0.5 text-[10px] text-muted-foreground shrink-0"
+                title="Daily reminder"
+              >
+                <Bell className="h-2.5 w-2.5" />
+                {habit.reminderTime}
+              </span>
             )}
           </div>
         </div>

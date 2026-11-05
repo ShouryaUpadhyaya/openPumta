@@ -2,7 +2,7 @@ import React from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Pencil } from 'lucide-react';
+import { Bell, Pencil } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Habit, useToggleHabitCompletion } from '@/hooks/useHabits';
 
@@ -47,6 +47,12 @@ export function HabitCard({
           )}
           {linkedSubject && (
             <span className="text-[10px] text-muted-foreground truncate">{linkedSubject.name}</span>
+          )}
+          {habit.reminderTime && !isCompleted && (
+            <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
+              <Bell className="h-2.5 w-2.5" />
+              {habit.reminderTime}
+            </span>
           )}
         </div>
 
