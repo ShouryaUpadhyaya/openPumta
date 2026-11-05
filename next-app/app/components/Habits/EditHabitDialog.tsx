@@ -15,6 +15,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { DIFFICULTY_OPTIONS } from './constants';
+import { ReminderTimeField } from './ReminderTimeField';
 
 export function EditHabitDialog({
   habit,
@@ -33,6 +34,7 @@ export function EditHabitDialog({
   const [editDifficulty, setEditDifficulty] = useState<HabitDifficulty>('MID');
   const [editAutoCompleteMins, setEditAutoCompleteMins] = useState<string>('');
   const [editBadDayPlan, setEditBadDayPlan] = useState('');
+  const [editReminderTime, setEditReminderTime] = useState<string | null>(null);
 
   const updateHabit = useUpdateHabit();
 
@@ -50,6 +52,7 @@ export function EditHabitDialog({
         habit.autoCompleteTime ? String(Math.floor(habit.autoCompleteTime / 60)) : '',
       );
       setEditBadDayPlan(habit.badDayPlan || '');
+      setEditReminderTime(habit.reminderTime ?? null);
     }
   }, [habit, isOpen]);
 
@@ -70,6 +73,7 @@ export function EditHabitDialog({
         difficulty: editDifficulty,
         subjectIds: selectedSubjectIds,
         badDayPlan: editBadDayPlan.trim() || null,
+        reminderTime: editReminderTime,
         autoCompleteTime:
           selectedSubjectIds.length > 0 && editAutoCompleteMins
             ? Math.max(1, parseInt(editAutoCompleteMins)) * 60
@@ -210,6 +214,8 @@ export function EditHabitDialog({
                 className="bg-muted/30 border-muted-foreground/20 focus-visible:ring-primary"
               />
             </div>
+
+            <ReminderTimeField value={editReminderTime} onChange={setEditReminderTime} />
           </div>
           <DialogFooter className="p-6 pt-0 gap-2 shrink-0 sm:gap-2">
             <Button

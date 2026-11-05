@@ -4,11 +4,18 @@ import React, { useSyncExternalStore } from 'react';
 import { usePathname } from 'next/navigation';
 import Navigation from '@/components/Navigation';
 import { useLayoutStore } from '@/store/useLayoutStore';
+import { useAuthStore } from '@/store/useAuthStore';
+import api from '@/lib/api';
 import { cn } from '@/lib/utils';
 
 import { OnboardingModal } from '@/components/onboarding/onboarding-modal';
 
 const emptySubscribe = () => () => {};
+
+const subscribeExpoToken = (onChange: () => void) => {
+  window.addEventListener('expoTokenReady', onChange);
+  return () => window.removeEventListener('expoTokenReady', onChange);
+};
 
 // Full-screen auth pages: no app nav (the mobile bottom bar covered the login form)
 const AUTH_ROUTES = ['/login', '/signup'];
@@ -23,34 +30,21 @@ export default function LayoutWrapper({ children }: { children: React.ReactNode 
     () => false,
   );
 
+  // Inside the Android app the WebView hands us a push token (window.EXPO_PUSH_TOKEN plus an
+  // event). Register it once we also know who is logged in, so it lands on the right account.
+  const userId = useAuthStore((s) => s.user?.id);
+  const expoPushToken = useSyncExternalStore(
+    subscribeExpoToken,
+    () => window.EXPO_PUSH_TOKEN ?? null,
+    () => null,
+  );
+
   React.useEffect(() => {
-    const handleExpoToken = async (e: Event) => {
-      const customEvent = e as CustomEvent;
-      const token = customEvent.detail;
-      if (token) {
-        try {
-          const api = (await import('@/lib/api')).default;
-          await api.post('/user/push-token', { expoPushToken: token });
-          console.log('Expo push token registered successfully');
-        } catch (error) {
-          console.error('Failed to register expo push token', error);
-        }
-      }
-    };
-
-    window.addEventListener('expoTokenReady', handleExpoToken);
-
-    // Check if it's already set (in case the event fired before React mounted)
-    // @ts-expect-error global property
-    if (window.EXPO_PUSH_TOKEN) {
-      // @ts-expect-error global property
-      handleExpoToken(new CustomEvent('expoTokenReady', { detail: window.EXPO_PUSH_TOKEN }));
-    }
-
-    return () => {
-      window.removeEventListener('expoTokenReady', handleExpoToken);
-    };
-  }, []);
+    if (!userId || !expoPushToken) return;
+    api.post('/users/push-token', { expoPushToken }).catch(() => {
+      // the api client already toasts the error
+    });
+  }, [userId, expoPushToken]);
 
   return (
     <>

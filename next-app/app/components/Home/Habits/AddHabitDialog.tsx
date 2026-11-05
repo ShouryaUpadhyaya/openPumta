@@ -17,6 +17,7 @@ import { useCreateHabit, HabitDifficulty } from '@/hooks/useHabits';
 import { useOnboardingStore } from '@/store/useOnboardingStore';
 import { toast } from 'sonner';
 import { DIFFICULTY_OPTIONS } from './constants';
+import { ReminderTimeField } from '@/app/components/Habits/ReminderTimeField';
 
 interface AddHabitDialogProps {
   subjects?: { id: number; name: string; color?: string; deleted?: boolean }[];
@@ -36,6 +37,7 @@ export function AddHabitDialog({ subjects, habitsCount }: AddHabitDialogProps) {
   const [selectedSubjectIds, setSelectedSubjectIds] = useState<number[]>([]);
   const [addAutoCompleteMins, setAddAutoCompleteMins] = useState<string>('2');
   const [addBadDayPlan, setAddBadDayPlan] = useState('');
+  const [addReminderTime, setAddReminderTime] = useState<string | null>(null);
 
   const activeSubjects = useMemo(() => subjects?.filter((s) => !s.deleted) ?? [], [subjects]);
 
@@ -45,6 +47,7 @@ export function AddHabitDialog({ subjects, habitsCount }: AddHabitDialogProps) {
     setSelectedSubjectIds([]);
     setAddAutoCompleteMins('2');
     setAddBadDayPlan('');
+    setAddReminderTime(null);
   };
 
   const handleOpenChange = (open: boolean) => {
@@ -74,6 +77,7 @@ export function AddHabitDialog({ subjects, habitsCount }: AddHabitDialogProps) {
         difficulty: addDifficulty,
         subjectIds: selectedSubjectIds.length > 0 ? selectedSubjectIds : undefined,
         badDayPlan: addBadDayPlan.trim() || undefined,
+        reminderTime: addReminderTime,
         autoCompleteTime:
           selectedSubjectIds.length > 0 && addAutoCompleteMins
             ? Math.max(1, parseInt(addAutoCompleteMins)) * 60
@@ -107,7 +111,7 @@ export function AddHabitDialog({ subjects, habitsCount }: AddHabitDialogProps) {
           Add Habit
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-sm rounded-2xl">
+      <DialogContent className="max-w-sm rounded-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Add New Habit</DialogTitle>
         </DialogHeader>
@@ -214,6 +218,8 @@ export function AddHabitDialog({ subjects, habitsCount }: AddHabitDialogProps) {
               onChange={(e) => setAddBadDayPlan(e.target.value)}
             />
           </div>
+
+          <ReminderTimeField value={addReminderTime} onChange={setAddReminderTime} />
 
           <DialogFooter className="gap-2 sm:gap-0 mt-1">
             <Button type="button" variant="ghost" onClick={() => setIsOpen(false)}>

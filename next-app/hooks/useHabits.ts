@@ -20,6 +20,8 @@ export interface Habit {
   subjectId?: number | null;
   subjects?: HabitSubject[];
   badDayPlan?: string | null;
+  /** Daily reminder time, local "HH:MM" */
+  reminderTime?: string | null;
 }
 
 export interface HabitTimeLog {
@@ -73,6 +75,7 @@ export const useCreateHabit = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['habits'] });
       queryClient.invalidateQueries({ queryKey: ['habitDashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['notificationSettings'] });
     },
   });
 };
@@ -175,6 +178,7 @@ export const useUpdateHabit = () => {
       subjectIds,
       autoCompleteTime,
       badDayPlan,
+      reminderTime,
     }: {
       id: number;
       name?: string;
@@ -183,6 +187,7 @@ export const useUpdateHabit = () => {
       subjectIds?: number[];
       autoCompleteTime?: number | null;
       badDayPlan?: string | null;
+      reminderTime?: string | null;
     }) => {
       const { data } = await api.patch(`/habits/${id}`, {
         name,
@@ -191,6 +196,7 @@ export const useUpdateHabit = () => {
         subjectIds,
         autoCompleteTime,
         badDayPlan,
+        reminderTime,
       });
       return data.data;
     },
@@ -198,6 +204,7 @@ export const useUpdateHabit = () => {
       queryClient.invalidateQueries({ queryKey: ['habits'] });
       queryClient.invalidateQueries({ queryKey: ['habitDashboard'] });
       queryClient.invalidateQueries({ queryKey: ['habitsWithLogs'] });
+      queryClient.invalidateQueries({ queryKey: ['notificationSettings'] });
     },
   });
 };

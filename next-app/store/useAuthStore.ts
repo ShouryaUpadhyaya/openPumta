@@ -10,6 +10,7 @@ interface User {
   isGuest: boolean;
   startOfDay?: string;
   activeAvatar?: string;
+  timezone?: string;
 }
 
 interface AuthState {
@@ -40,6 +41,26 @@ const claimQueryCache = (userId: number | null) => {
   }
 };
 
+const browserTimeZone = () => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone;
+  } catch {
+    return null;
+  }
+};
+
+// Reminders fire at local times in the account's timezone, so keep it in step with the device
+const syncTimeZone = async (user: User): Promise<User> => {
+  const timezone = browserTimeZone();
+  if (!timezone || user.timezone === timezone) return user;
+  try {
+    await api.patch(`/users/${user.id}`, { timezone });
+    return { ...user, timezone };
+  } catch {
+    return user;
+  }
+};
+
 // Navigation and the auth forms all call fetchUser on mount; share one request so a
 // logged-out visit doesn't create several guest users at once.
 let inflightFetch: Promise<void> | null = null;
@@ -55,6 +76,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         const { data } = await api.get('/auth/user');
         claimQueryCache(data.id);
         set({ user: data, loading: false });
+        set({ user: await syncTimeZone(data) });
         await get().fetchLifetimeFocus();
       } catch {
         if (guestFallback) {
@@ -82,6 +104,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const { data } = await api.post('/auth/guest-login');
       claimQueryCache(data.id);
       set({ user: data, loading: false });
+      set({ user: await syncTimeZone(data) });
     } catch (error) {
       console.error('Guest login failed', error);
       set({ user: null, loading: false });
