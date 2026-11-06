@@ -11,6 +11,7 @@ import exportRoute from './routes/export.route.js';
 import aiRoute from './routes/ai.route.js';
 import spaceRoute from './routes/space.route.js';
 import textboxRoute from './routes/textbox.route.js';
+import kanbanRoute from './routes/kanban.route.js';
 import demoRoute from './routes/demo.route.js';
 import notificationRoute from './routes/notification.route.js';
 import telegramRoute from './routes/telegram.route.js';
@@ -67,6 +68,7 @@ app.use('/api/telegram', telegramRoute);
 // Workspace routes
 app.use('/api/spaces', spaceRoute);
 app.use('/api/spaces/:spaceId/textboxes', textboxRoute);
+app.use('/api/spaces/:spaceId/cards', kanbanRoute);
 
 app.use(errorHandler);
 
