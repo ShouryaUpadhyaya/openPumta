@@ -43,6 +43,16 @@ Simple task management.
 - `PATCH /todo/:id` - Update a ToDo.
 - `DELETE /todo/:id` - Remove a ToDo.
 
+### 4. Notifications & Reminders
+
+Habit and daily-review reminders over Telegram, ntfy and the Android app. Endpoints live under
+`/notifications` and `/telegram`; see [NOTIFICATIONS.md](./NOTIFICATIONS.md) for setup and the
+full list.
+
+- `GET /notifications/settings` - Reminder times, timezone and channel status.
+- `POST /notifications/telegram/link` - One-time link that connects a Telegram chat.
+- `POST /notifications/action/:token` - Tick a habit off from a notification button.
+
 ## Error Handling
 
 The API returns structured error responses:
