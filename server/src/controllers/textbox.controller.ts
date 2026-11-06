@@ -3,6 +3,7 @@ import { prisma } from '../../prisma/prismaClient.js';
 import asyncHandler from '../utils/asyncHandler.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { ApiError } from '../utils/ApiError.js';
+import { clockFor, ensureCurrentPage, resolvePageId } from '../workspace/pages.js';
 
 // Ensure the text box exists, is live, and sits in one of the user's spaces
 const assertOwnedTextBox = async (id: number, spaceId: number, userId: number) => {
@@ -23,8 +24,11 @@ const getTextBoxes = asyncHandler(async (req: Request, res: Response) => {
 
   if (!space) throw new ApiError(404, 'Space not found');
 
+  // Without ?pageId these are the boxes of a workspace that doesn't refresh
+  const pageId = await resolvePageId(space.id, req.query.pageId);
   const textBoxes = await prisma.textBox.findMany({
-    where: { spaceId: Number(spaceId), deleted: false },
+    where: { spaceId: space.id, pageId, deleted: false },
+    orderBy: { id: 'asc' },
   });
 
   return res.status(200).json(new ApiResponse(200, textBoxes, 'TextBoxes fetched'));
@@ -49,7 +53,8 @@ const createTextBox = asyncHandler(async (req: Request, res: Response) => {
 
   const newTextBox = await prisma.textBox.create({
     data: {
-      spaceId: Number(spaceId),
+      spaceId: space.id,
+      pageId: await resolvePageId(space.id, req.body.pageId),
       layout: layout || defaultLayout,
       content: content || [],
     },
@@ -124,9 +129,11 @@ const moveTextBox = asyncHandler(async (req: Request, res: Response) => {
   });
   if (!textBox) throw new ApiError(404, 'TextBox not found');
 
+  // Into a workspace that refreshes, it lands on today's / this week's / this month's page
+  const page = await ensureCurrentPage(targetSpace.id, await clockFor(Number(userId)));
   const updated = await prisma.textBox.update({
     where: { id: Number(id) },
-    data: { spaceId: Number(targetSpaceId) },
+    data: { spaceId: targetSpace.id, pageId: page?.id ?? null },
   });
 
   return res.status(200).json(new ApiResponse(200, updated, 'TextBox moved'));
