@@ -178,6 +178,14 @@ model Space {
   order      Int      @default(0)
   isArchived Boolean  @default(false)
   deleted    Boolean  @default(false)
+  // How often the workspace starts a fresh page; earlier pages stay as history
+  refresh       SpaceRefresh   @default(NONE)
+  view          SpaceView      @default(NOTES)
+  newPageStart  SpacePageStart @default(TEMPLATE)
+  template      Json? // contents of a new page when newPageStart = TEMPLATE: { boxes, cards }
+  kanbanColumns Json? // board columns in order, [{ id, name }]; null = the default three
+  pages         SpacePage[]
+  cards         KanbanCard[]
   textBoxes  TextBox[]
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
@@ -186,10 +194,61 @@ model Space {
   @@index([userId, deleted])
 }
 
+enum SpaceRefresh {
+  NONE
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+enum SpaceView {
+  NOTES
+  KANBAN
+}
+
+enum SpacePageStart {
+  TEMPLATE
+  CARRY_OVER
+}
+
+// One day, week or month of a workspace that refreshes
+model SpacePage {
+  id          Int          @id @default(autoincrement())
+  spaceId     Int
+  space       Space        @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  refresh     SpaceRefresh
+  periodStart DateTime     @db.Date // first day of the period in the user's timezone
+  textBoxes   TextBox[]
+  cards       KanbanCard[]
+  createdAt   DateTime     @default(now())
+
+  @@unique([spaceId, refresh, periodStart])
+}
+
+model KanbanCard {
+  id          Int        @id @default(autoincrement())
+  spaceId     Int
+  space       Space      @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  pageId      Int? // null = not on a page (the workspace doesn't refresh)
+  page        SpacePage? @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  columnId    String
+  title       String
+  description String     @default("")
+  order       Int        @default(0)
+  deleted     Boolean    @default(false)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@index([spaceId, pageId, deleted])
+  @@index([pageId])
+}
+
 model TextBox {
   id        Int      @id @default(autoincrement())
   spaceId   Int
   space     Space    @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  pageId    Int? // null = not on a page (the workspace doesn't refresh)
+  page      SpacePage? @relation(fields: [pageId], references: [id], onDelete: Cascade)
   content   Json     @default("[]")
   layout    Json     @default("{}")
   deleted   Boolean  @default(false)
@@ -198,6 +257,7 @@ model TextBox {
 
   @@index([spaceId])
   @@index([spaceId, deleted])
+  @@index([pageId])
 }
 
 // Single-use code behind the t.me/<bot>?start=<code> link that connects a Telegram chat
