@@ -61,6 +61,19 @@ export const useReorderSpaces = () => {
     mutationFn: async (spaces: { id: number; order: number }[]) => {
       await api.patch('/spaces/reorder', { spaces });
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['spaces'] }),
+    // Show the new order right away; the tab used to jump back until the server answered
+    onMutate: async (updates) => {
+      await queryClient.cancelQueries({ queryKey: ['spaces'] });
+      const previous = queryClient.getQueryData<Space[]>(['spaces']);
+      const order = new Map(updates.map((u) => [u.id, u.order]));
+      queryClient.setQueryData<Space[]>(['spaces'], (old) =>
+        old
+          ?.map((s) => ({ ...s, order: order.get(s.id) ?? s.order }))
+          .sort((a, b) => a.order - b.order),
+      );
+      return { previous };
+    },
+    onError: (_error, _updates, context) => queryClient.setQueryData(['spaces'], context?.previous),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['spaces'] }),
   });
 };
