@@ -287,7 +287,7 @@ function FreeformTextBox({
 }: {
   textBox: TextBox;
   spaceId: number;
-  viewport: Viewport;
+  viewport: Exclude<Viewport, 'mobile'>;
 }) {
   const updateLayout = useUpdateTextBoxLayout();
   const { focusedTextBoxId, setFocusedTextBox } = useWorkspaceStore();

@@ -4,9 +4,9 @@ import { useCreateBlockNote } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/mantine';
 import '@blocknote/core/fonts/inter.css';
 import '@blocknote/mantine/style.css';
-import { useCallback, memo, useMemo } from 'react';
-import { useUpdateTextBoxContent } from '@/hooks/useTextBoxes';
-import debounce from 'lodash/debounce';
+import { useCallback, memo, useEffect, useRef } from 'react';
+import isEqual from 'lodash/isEqual';
+import { useAutosaveTextBox } from '@/hooks/useTextBoxes';
 
 function BlockEditor({
   initialContent,
@@ -18,28 +18,32 @@ function BlockEditor({
   textBoxId: number;
   spaceId: number;
 }) {
-  const updateContent = useUpdateTextBoxContent();
-
   const editor = useCreateBlockNote({
     initialContent: initialContent.length > 0 ? initialContent : undefined,
   });
+  const { save, hasUnsavedChanges } = useAutosaveTextBox(textBoxId, spaceId);
 
-  const debouncedSave = useMemo(
-    () =>
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      debounce((content: any) => {
-        updateContent.mutate({
-          id: textBoxId,
-          spaceId,
-          content,
-        });
-      }, 500),
-    [textBoxId, spaceId, updateContent],
-  );
+  // The editor only reads initialContent once, and that is often an old cached copy. When newer
+  // content arrives (refetch, another device), show it, unless there are edits still to save.
+  const syncedContent = useRef(initialContent);
+  const isSyncing = useRef(false);
+  useEffect(() => {
+    if (isEqual(initialContent, syncedContent.current)) return;
+    if (hasUnsavedChanges()) return;
+    syncedContent.current = initialContent;
+    // Through JSON, as the server stored it: it drops the undefined props the editor keeps
+    if (isEqual(initialContent, JSON.parse(JSON.stringify(editor.document)))) return;
+    isSyncing.current = true;
+    editor.replaceBlocks(
+      editor.document,
+      initialContent.length > 0 ? initialContent : [{ type: 'paragraph' }],
+    );
+    isSyncing.current = false;
+  }, [initialContent, editor, hasUnsavedChanges]);
 
   const onChange = useCallback(() => {
-    debouncedSave(editor.document);
-  }, [editor, debouncedSave]);
+    if (!isSyncing.current) save(editor.document);
+  }, [editor, save]);
 
   return (
     // Override BlockNote's hardcoded background — let the parent bg-card show through, and force wrapping.
