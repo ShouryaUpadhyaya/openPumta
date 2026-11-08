@@ -163,9 +163,9 @@ export default function WorkspaceCanvas() {
     let positionSource: 'auto' | 'user' = 'user';
 
     if (autoArrange && viewport !== 'mobile' && !isTiling) {
-      const dummyBox = { id: -1, layout: {} } as any;
+      const dummyBox = { id: -1, layout: {} } as TextBox;
       const autoBoxes = (textBoxes || []).filter((b) => {
-        const l = (b.layout?.[viewport] || b.layout?.desktop) as any;
+        const l = b.layout?.[viewport] || b.layout?.desktop;
         return l?.positionSource === 'auto';
       });
       const boxesToDwindle = [...autoBoxes, dummyBox];
@@ -228,8 +228,8 @@ export default function WorkspaceCanvas() {
     let boxesToArrange = textBoxes || [];
     if (!arrangeAll) {
       boxesToArrange = boxesToArrange.filter((b) => {
-        const l = b.layout?.[viewport] || b.layout?.desktop;
-        return (l as any)?.positionSource === 'auto';
+        const l = viewport === 'mobile' ? undefined : b.layout?.[viewport] || b.layout?.desktop;
+        return l?.positionSource === 'auto';
       });
     }
 
@@ -361,7 +361,7 @@ export default function WorkspaceCanvas() {
 
       {/* ── FAB buttons ── */}
       <div
-        className="fixed bottom-28 md:bottom-6 right-6 flex flex-col gap-3 items-end z-50"
+        className="fixed bottom-28 lg:bottom-6 right-6 flex flex-col gap-3 items-end z-50"
         onMouseEnter={() => setShowAutoLayout(true)}
         onMouseLeave={() => setShowAutoLayout(false)}
       >
