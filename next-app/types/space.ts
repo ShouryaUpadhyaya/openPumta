@@ -22,20 +22,20 @@ export interface TextBoxLayout {
     y: number;
     width: number | string;
     height: number | string;
-    positionSource?: 'auto' | 'user';
+    positionSource?: 'auto' | 'user' | 'auto_paste';
   };
   tablet?: {
     x: number;
     y: number;
     width: number | string;
     height: number | string;
-    positionSource?: 'auto' | 'user';
+    positionSource?: 'auto' | 'user' | 'auto_paste';
   };
   mobile?: {
-    x: number;
-    y: number;
-    width: number | string;
-    height: number | string;
+    x?: number;
+    y?: number;
+    width?: number | string;
+    height?: number | string;
     order?: number;
   };
 }
