@@ -46,9 +46,12 @@ export const useCreateTextBox = () => {
   });
 };
 
+const LAYOUT_MUTATION = ['textBoxLayout'];
+
 export const useUpdateTextBoxLayout = () => {
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey: LAYOUT_MUTATION,
     mutationFn: async ({
       id,
       spaceId,
@@ -84,7 +87,9 @@ export const useUpdateTextBoxLayout = () => {
       }
     },
     onSettled: (data, error, variables) => {
-      // Always refetch after error or success
+      // Rearranging saves several boxes at once; refetch after the last one, or the boxes still
+      // being saved jump back to their old place
+      if (queryClient.isMutating({ mutationKey: LAYOUT_MUTATION }) > 1) return;
       queryClient.invalidateQueries({ queryKey: ['textBoxes', variables.spaceId] });
     },
   });
