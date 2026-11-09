@@ -3,13 +3,22 @@ import React, { useState, useMemo, useCallback, useRef, useEffect } from 'react'
 import { Rnd } from 'react-rnd';
 import { TextBox } from '@/types/space';
 import BlockEditor from './BlockEditor';
-import { useUpdateTextBoxLayout, useDeleteTextBox } from '@/hooks/useTextBoxes';
+import { useUpdateTextBoxLayout, useDeleteTextBox, useMoveTextBox } from '@/hooks/useTextBoxes';
+import { useSpaces } from '@/hooks/useSpaces';
 import { GripHorizontal, Trash2, ArrowRightLeft, Maximize2 } from 'lucide-react';
 import { useWorkspaceStore } from '@/store/useWorkspaceStore';
 import { Viewport } from '@/hooks/useViewport';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { toast } from 'sonner';
 import type { Rect } from '@/lib/smartLayout';
 
 const TOOLBAR_HEIGHT = 32; // px — height of the hover toolbar
@@ -74,6 +83,45 @@ function useFullscreen(textBoxId: number) {
   return isFullscreen;
 }
 
+/** Pick the workspace to move a box to; dragging it onto a tab needs a mouse */
+function MoveMenu({
+  textBoxId,
+  spaceId,
+  children,
+}: {
+  textBoxId: number;
+  spaceId: number;
+  children: React.ReactNode;
+}) {
+  const { data: spaces } = useSpaces();
+  const moveTextBox = useMoveTextBox();
+  const targets = spaces?.filter((s) => s.id !== spaceId && !s.isArchived) ?? [];
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-48 max-h-72">
+        <DropdownMenuLabel>Move to</DropdownMenuLabel>
+        {targets.length === 0 && <DropdownMenuItem disabled>No other workspace</DropdownMenuItem>}
+        {targets.map((target) => (
+          <DropdownMenuItem
+            key={target.id}
+            onClick={() =>
+              moveTextBox.mutate(
+                { id: textBoxId, sourceSpaceId: spaceId, targetSpaceId: target.id },
+                { onSuccess: () => toast.success(`Moved to "${target.name}"`) },
+              )
+            }
+          >
+            {target.icon && <span className="mr-2">{target.icon}</span>}
+            <span className="truncate">{target.name}</span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 function TextBoxToolbar({
   textBox,
   spaceId,
@@ -97,7 +145,7 @@ function TextBoxToolbar({
           ? 'bg-background'
           : alwaysVisible
             ? 'bg-muted/20'
-            : 'bg-muted/20 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'
+            : 'bg-muted/20 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100'
       }`}
       style={{ transition: 'opacity 0.15s' }}
     >
@@ -138,25 +186,26 @@ function TextBoxToolbar({
 
         {!isFullscreen && (
           <>
-            <div
-              draggable
-              onDragStart={(e) => {
-                e.dataTransfer.setData(
-                  'application/textbox-move',
-                  JSON.stringify({ textBoxId: textBox.id, sourceSpaceId: spaceId }),
-                );
-                e.dataTransfer.effectAllowed = 'move';
-                setDraggingTextBox({ id: textBox.id, spaceId });
-              }}
-              onDragEnd={() => setDraggingTextBox(null)}
-              className="text-muted-foreground hover:text-foreground p-1 rounded-md hover:bg-muted/60 cursor-move"
-              title="Move to another workspace"
-              aria-label="Move to another workspace"
-              role="button"
-              tabIndex={0}
-            >
-              <ArrowRightLeft className="h-3.5 w-3.5" />
-            </div>
+            <MoveMenu textBoxId={textBox.id} spaceId={spaceId}>
+              <button
+                type="button"
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.setData(
+                    'application/textbox-move',
+                    JSON.stringify({ textBoxId: textBox.id, sourceSpaceId: spaceId }),
+                  );
+                  e.dataTransfer.effectAllowed = 'move';
+                  setDraggingTextBox({ id: textBox.id, spaceId });
+                }}
+                onDragEnd={() => setDraggingTextBox(null)}
+                className="text-muted-foreground hover:text-foreground p-1 rounded-md hover:bg-muted/60 cursor-move"
+                title="Move to another workspace (click, or drag onto its tab)"
+                aria-label="Move to another workspace"
+              >
+                <ArrowRightLeft className="h-3.5 w-3.5" />
+              </button>
+            </MoveMenu>
 
             <button
               onClick={() => {
@@ -361,7 +410,10 @@ function FreeformTextBox({
           [viewport]: {
             ...layout,
             height: Math.min(MAX_HEIGHT, contentHeight),
-            positionSource: (layout as any).positionSource === 'user' ? 'user' : 'auto_paste',
+            positionSource:
+              (layout as { positionSource?: string }).positionSource === 'user'
+                ? 'user'
+                : 'auto_paste',
           },
         },
       });
@@ -504,7 +556,10 @@ function FreeformTextBox({
             [viewport]: {
               ...layout,
               width: finalWidth,
-              positionSource: (layout as any).positionSource === 'user' ? 'user' : 'auto_paste',
+              positionSource:
+                (layout as { positionSource?: string }).positionSource === 'user'
+                  ? 'user'
+                  : 'auto_paste',
             },
           },
         });

@@ -91,7 +91,7 @@ function SortableSpaceTab({
         {space.name}
       </button>
       {/* Settings menu — shown on hover */}
-      <div className="absolute right-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+      <div className="absolute right-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100 transition-opacity">
         <SpaceSettingsMenu space={space} />
       </div>
     </div>
@@ -262,7 +262,7 @@ export function SpaceNav({ spaces, archivedSpaces, onOpenCreateModal }: SpaceNav
                     {space.icon && <span className="text-sm leading-none">{space.icon}</span>}
                     {space.name}
                   </button>
-                  <div className="absolute right-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <div className="absolute right-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100 transition-opacity">
                     <SpaceSettingsMenu space={space} />
                   </div>
                 </div>

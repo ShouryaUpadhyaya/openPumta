@@ -126,7 +126,7 @@ function WorkspaceInner() {
                 </span>
               )}
             </h1>
-            <div className="opacity-0 group-hover:opacity-100 transition-opacity">
+            <div className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100 transition-opacity">
               {activeSpace && <SpaceSettingsMenu space={activeSpace} />}
             </div>
           </div>
