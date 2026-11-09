@@ -38,9 +38,9 @@ const pointerSensorOptions = { activationConstraint: { distance: 5 } };
 // backwards compatibility); boxes without one fall back to creation order.
 const boxOrder = (box: TextBox) => box.layout?.mobile?.order ?? 0;
 
-export default function WorkspaceCanvas() {
+export default function WorkspaceCanvas({ pageId }: { pageId: number | null }) {
   const { activeSpaceId } = useWorkspaceStore();
-  const { data: textBoxes, isLoading } = useTextBoxes(activeSpaceId as number);
+  const { data: textBoxes, isLoading } = useTextBoxes(activeSpaceId as number, pageId);
   const maxY = useMemo(() => {
     if (!textBoxes || textBoxes.length === 0) return 0;
     return Math.max(
@@ -207,6 +207,7 @@ export default function WorkspaceCanvas() {
 
     createTextBox.mutate({
       spaceId: activeSpaceId as number,
+      pageId,
       layout: {
         desktop: { x, y, width, height, positionSource },
         tablet: { x: Math.min(x, 20), y, width: 350, height, positionSource },

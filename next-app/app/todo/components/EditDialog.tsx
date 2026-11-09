@@ -8,6 +8,7 @@ import {
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { SpaceOptions, type SpaceOptionValues } from './SpaceOptions';
 
 type Props = {
   SPACE_ICONS: string[];
@@ -17,6 +18,9 @@ type Props = {
   setEditIcon: (icon: string) => void;
   editName: string;
   setEditName: (name: string) => void;
+  options: SpaceOptionValues;
+  setOptions: (options: SpaceOptionValues) => void;
+  hasTemplate: boolean;
   handleUpdateSpace: () => void;
   isPending: boolean;
 };
@@ -29,14 +33,17 @@ export default function EditDialog({
   setEditIcon,
   editName,
   setEditName,
+  options,
+  setOptions,
+  hasTemplate,
   handleUpdateSpace,
   isPending,
 }: Props) {
   return (
     <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
-      <DialogContent>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Edit Space</DialogTitle>
+          <DialogTitle>Edit workspace</DialogTitle>
         </DialogHeader>
         <div className="flex flex-col gap-4 py-4">
           <div className="flex flex-col gap-2">
@@ -67,9 +74,10 @@ export default function EditDialog({
               value={editName}
               onChange={(e) => setEditName(e.target.value)}
               placeholder="Space name..."
-              autoFocus
+              maxLength={60}
             />
           </div>
+          <SpaceOptions value={options} onChange={setOptions} hasTemplate={hasTemplate} />
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => setIsEditDialogOpen(false)}>

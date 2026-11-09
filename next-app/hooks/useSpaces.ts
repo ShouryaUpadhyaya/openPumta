@@ -1,16 +1,15 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
+import type { NewPageStart, Space, SpaceRefresh, SpaceView } from '@/types/space';
 
-export interface Space {
-  id: number;
-  userId: number;
+export type { Space };
+
+export interface SpaceInput {
   name: string;
-  icon?: string | null;
-  order: number;
-  isArchived: boolean;
-  deleted: boolean;
-  createdAt: string;
-  updatedAt: string;
+  icon?: string;
+  view?: SpaceView;
+  refresh?: SpaceRefresh;
+  newPageStart?: NewPageStart;
 }
 
 export const useSpaces = () => {
@@ -26,7 +25,7 @@ export const useSpaces = () => {
 export const useCreateSpace = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (payload: { name: string; icon?: string }) => {
+    mutationFn: async (payload: SpaceInput) => {
       const { data } = await api.post('/spaces', payload);
       return data.data as Space;
     },
@@ -40,6 +39,26 @@ export const useUpdateSpace = () => {
     mutationFn: async ({ id, ...updates }: Partial<Space> & { id: number }) => {
       const { data } = await api.patch(`/spaces/${id}`, updates);
       return data.data as Space;
+    },
+    onSuccess: async (space, updates) => {
+      // Changing the interval moves the contents to another page
+      if (updates.refresh !== undefined) {
+        await queryClient.invalidateQueries({ queryKey: ['spacePages', space.id] });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['textBoxes', space.id] }),
+          queryClient.invalidateQueries({ queryKey: ['kanbanCards', space.id] }),
+        ]);
+      }
+      await queryClient.invalidateQueries({ queryKey: ['spaces'] });
+    },
+  });
+};
+
+export const useSaveSpaceTemplate = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, pageId }: { id: number; pageId: number | null }) => {
+      await api.put(`/spaces/${id}/template`, { pageId });
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['spaces'] }),
   });

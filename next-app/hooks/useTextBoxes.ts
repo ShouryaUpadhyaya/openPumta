@@ -13,14 +13,15 @@ const patchCachedBox = (
     old?.map((box) => (box.id === id ? { ...box, ...patch } : box)),
   );
 
-export const useTextBoxes = (spaceId: number) => {
+/** `pageId` is null for a workspace that doesn't refresh, undefined while it isn't known yet */
+export const useTextBoxes = (spaceId: number, pageId: number | null | undefined) => {
   return useQuery<TextBox[]>({
-    queryKey: ['textBoxes', spaceId],
+    queryKey: ['textBoxes', spaceId, pageId],
     queryFn: async () => {
-      const { data } = await api.get(`/spaces/${spaceId}/textboxes`);
+      const { data } = await api.get(`/spaces/${spaceId}/textboxes`, { params: { pageId } });
       return data.data;
     },
-    enabled: !!spaceId,
+    enabled: !!spaceId && pageId !== undefined,
     // The cache is restored from localStorage; editing a stale copy would overwrite newer notes
     staleTime: 0,
   });
@@ -31,18 +32,22 @@ export const useCreateTextBox = () => {
   return useMutation({
     mutationFn: async ({
       spaceId,
+      pageId,
       layout,
       content,
     }: {
       spaceId: number;
+      pageId: number | null;
       layout?: TextBoxLayout;
       content?: unknown[];
     }) => {
-      const { data } = await api.post(`/spaces/${spaceId}/textboxes`, { layout, content });
+      const { data } = await api.post(`/spaces/${spaceId}/textboxes`, { pageId, layout, content });
       return data.data as TextBox;
     },
-    onSuccess: (_, variables) =>
-      queryClient.invalidateQueries({ queryKey: ['textBoxes', variables.spaceId] }),
+    onSuccess: (_, variables) => {
+      void queryClient.invalidateQueries({ queryKey: ['spacePages', variables.spaceId] });
+      return queryClient.invalidateQueries({ queryKey: ['textBoxes', variables.spaceId] });
+    },
   });
 };
 
@@ -69,22 +74,19 @@ export const useUpdateTextBoxLayout = () => {
       await queryClient.cancelQueries({ queryKey: ['textBoxes', spaceId] });
 
       // Snapshot the previous value
-      const previousTextBoxes = queryClient.getQueryData(['textBoxes', spaceId]);
+      const previousTextBoxes = queryClient.getQueriesData<TextBox[]>({
+        queryKey: ['textBoxes', spaceId],
+      });
 
       // Optimistically update to the new value
-      queryClient.setQueryData(['textBoxes', spaceId], (old: TextBox[] | undefined) => {
-        if (!old) return old;
-        return old.map((box) => (box.id === id ? { ...box, layout } : box));
-      });
+      patchCachedBox(queryClient, spaceId, id, { layout });
 
       // Return a context with the previous data
       return { previousTextBoxes };
     },
     onError: (err, variables, context) => {
       // If the mutation fails, roll back to the previous value
-      if (context?.previousTextBoxes) {
-        queryClient.setQueryData(['textBoxes', variables.spaceId], context.previousTextBoxes);
-      }
+      context?.previousTextBoxes.forEach(([key, boxes]) => queryClient.setQueryData(key, boxes));
     },
     onSettled: (data, error, variables) => {
       // Rearranging saves several boxes at once; refetch after the last one, or the boxes still
@@ -189,8 +191,10 @@ export const useDeleteTextBox = () => {
       await api.delete(`/spaces/${spaceId}/textboxes/${id}`);
     },
     onError: (_, { id }) => deletedBoxes.delete(id),
-    onSuccess: (_, variables) =>
-      queryClient.invalidateQueries({ queryKey: ['textBoxes', variables.spaceId] }),
+    onSuccess: (_, variables) => {
+      void queryClient.invalidateQueries({ queryKey: ['spacePages', variables.spaceId] });
+      return queryClient.invalidateQueries({ queryKey: ['textBoxes', variables.spaceId] });
+    },
   });
 };
 
@@ -213,8 +217,10 @@ export const useMoveTextBox = () => {
     },
     onSuccess: (_, variables) => {
       // Invalidate both source and target space caches
-      queryClient.invalidateQueries({ queryKey: ['textBoxes', variables.sourceSpaceId] });
-      queryClient.invalidateQueries({ queryKey: ['textBoxes', variables.targetSpaceId] });
+      for (const spaceId of [variables.sourceSpaceId, variables.targetSpaceId]) {
+        queryClient.invalidateQueries({ queryKey: ['textBoxes', spaceId] });
+        queryClient.invalidateQueries({ queryKey: ['spacePages', spaceId] });
+      }
     },
   });
 };
