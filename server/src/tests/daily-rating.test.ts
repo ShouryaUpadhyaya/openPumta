@@ -1,0 +1,62 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { prisma } from '../../prisma/prismaClient.js';
+import {
+  createOrUpdateDailyRating,
+  getDailyRatingStats,
+} from '../controllers/dailyRating.controller.js';
+import { addDays } from '../notifications/time.js';
+import { call, createUser, removeUser } from './helpers.js';
+
+let userId: number;
+
+const rate = (date: string, rating: number) =>
+  prisma.dailyRating.create({
+    data: { userId, rating, date: new Date(`${date}T00:00:00Z`) },
+  });
+
+const stats = async () => (await call(getDailyRatingStats, userId)).body.data;
+
+beforeEach(async () => {
+  userId = (await createUser({ timezone: 'Asia/Kolkata' })).id;
+});
+
+afterEach(async () => {
+  vi.useRealTimers();
+  await removeUser(userId);
+});
+
+describe('daily rating stats', () => {
+  it("includes the user's today while UTC is still on the previous date", async () => {
+    // 02:30 on the 11th in India
+    vi.useFakeTimers({ now: new Date('2026-03-10T21:00:00Z'), toFake: ['Date'] });
+    await rate('2026-03-10', 2);
+    await rate('2026-03-11', 5);
+
+    const data = await stats();
+    expect(data.today).toBe(5);
+    expect(data.yesterday).toBe(2);
+    expect(data.difference).toBe(3);
+    expect(data.history.map((h: any) => h.date.slice(0, 10))).toEqual(['2026-03-11', '2026-03-10']);
+  });
+
+  it('averages exactly 7 and 21 days and returns 90 days of history, today included', async () => {
+    vi.useFakeTimers({ now: new Date('2026-03-10T12:00:00Z'), toFake: ['Date'] });
+    const today = '2026-03-10';
+    await rate(today, 5);
+    await rate(addDays(today, -7), 1); // 8th day back: only in the 21-day window
+    await rate(addDays(today, -21), 1); // 22nd day back
+    await rate(addDays(today, -89), 1);
+    await rate(addDays(today, -90), 1); // 91st day back
+
+    const data = await stats();
+    expect(data.weeklyAverage).toBe(5);
+    expect(data.twentyOneDayAverage).toBe(3);
+    expect(data.history).toHaveLength(4);
+  });
+
+  it('files a review sent without a date under the local date', async () => {
+    vi.useFakeTimers({ now: new Date('2026-03-10T21:00:00Z'), toFake: ['Date'] });
+    const { body } = await call(createOrUpdateDailyRating, userId, { body: { rating: 4 } });
+    expect(body.data.date.toISOString().slice(0, 10)).toBe('2026-03-11');
+  });
+});

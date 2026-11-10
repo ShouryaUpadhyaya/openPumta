@@ -4,6 +4,12 @@ import asyncHandler from '../utils/asyncHandler.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { invalidate, userCacheKey } from '../utils/cache.js';
+import { getDaySettings, toDbDate } from '../utils/userDay.js';
+import { addDays, localDate } from '../notifications/time.js';
+
+// Reviews are filed under the user's calendar date, so "today" depends on their timezone
+const todayFor = async (userId: number): Promise<string> =>
+  localDate(new Date(), (await getDaySettings(userId)).timezone);
 
 const createOrUpdateDailyRating = asyncHandler(async (req: Request, res: Response) => {
   const { rating, description, content, date } = req.body || {};
@@ -20,7 +26,7 @@ const createOrUpdateDailyRating = asyncHandler(async (req: Request, res: Respons
 
   // date is "YYYY-MM-DD", which parses as UTC midnight; truncate in UTC too so the
   // @db.Date column gets that calendar day whatever timezone the server runs in.
-  const targetDate = date ? new Date(date) : new Date();
+  const targetDate = date ? new Date(date) : toDbDate(await todayFor(userId));
   targetDate.setUTCHours(0, 0, 0, 0);
 
   const existingRating = await prisma.dailyRating.findUnique({
@@ -67,7 +73,7 @@ const getDailyRatingByDate = asyncHandler(async (req: Request, res: Response) =>
     throw new ApiError(401, 'Unauthorized');
   }
 
-  const targetDate = dateStr ? new Date(dateStr) : new Date();
+  const targetDate = dateStr ? new Date(dateStr) : toDbDate(await todayFor(userId));
   targetDate.setUTCHours(0, 0, 0, 0);
 
   const dailyRating = await prisma.dailyRating.findUnique({
@@ -132,8 +138,8 @@ const getDailyRatingStats = asyncHandler(async (req: Request, res: Response) => 
   const userIdNum = Number(userId);
 
   // Get today's rating
-  const today = new Date();
-  today.setUTCHours(0, 0, 0, 0);
+  const todayStr = await todayFor(userIdNum);
+  const today = toDbDate(todayStr);
 
   const todayRating = await prisma.dailyRating.findUnique({
     where: {
@@ -145,8 +151,7 @@ const getDailyRatingStats = asyncHandler(async (req: Request, res: Response) => 
   });
 
   // Get yesterday's rating
-  const yesterday = new Date(today);
-  yesterday.setDate(yesterday.getDate() - 1);
+  const yesterday = toDbDate(addDays(todayStr, -1));
 
   const yesterdayRating = await prisma.dailyRating.findUnique({
     where: {
@@ -157,15 +162,14 @@ const getDailyRatingStats = asyncHandler(async (req: Request, res: Response) => 
     },
   });
 
-  // Get last 90 days for extended history
-  const ninetyDaysAgo = new Date(today);
-  ninetyDaysAgo.setDate(ninetyDaysAgo.getDate() - 90);
+  // Get last 90 days for extended history. Today is one of the days in every window.
+  const ninetyDayStart = toDbDate(addDays(todayStr, -89));
 
   const allRatings = await prisma.dailyRating.findMany({
     where: {
       userId: userIdNum,
       date: {
-        gte: ninetyDaysAgo,
+        gte: ninetyDayStart,
         lte: today,
       },
     },
@@ -176,10 +180,9 @@ const getDailyRatingStats = asyncHandler(async (req: Request, res: Response) => 
   const ratedRatings = allRatings.filter((r: any) => r.rating > 0);
 
   // Get last 7 days for weekly average
-  const sevenDaysAgo = new Date(today);
-  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+  const sevenDayStart = toDbDate(addDays(todayStr, -6));
 
-  const last7DaysRatings = ratedRatings.filter((r: any) => r.date >= sevenDaysAgo);
+  const last7DaysRatings = ratedRatings.filter((r: any) => r.date >= sevenDayStart);
 
   const weeklyAverage =
     last7DaysRatings.length > 0
@@ -188,10 +191,9 @@ const getDailyRatingStats = asyncHandler(async (req: Request, res: Response) => 
       : 0;
 
   // Get last 21 days for 21-day average
-  const twentyOneDaysAgo = new Date(today);
-  twentyOneDaysAgo.setDate(twentyOneDaysAgo.getDate() - 21);
+  const twentyOneDayStart = toDbDate(addDays(todayStr, -20));
 
-  const last21DaysRatings = ratedRatings.filter((r: any) => r.date >= twentyOneDaysAgo);
+  const last21DaysRatings = ratedRatings.filter((r: any) => r.date >= twentyOneDayStart);
 
   const twentyOneDayAverage =
     last21DaysRatings.length > 0
