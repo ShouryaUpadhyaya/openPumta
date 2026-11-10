@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Space, useUpdateSpace, useDeleteSpace } from '@/hooks/useSpaces';
+import { Space, useUpdateSpace, useDeleteSpace, useSaveSpaceTemplate } from '@/hooks/useSpaces';
+import { useSpacePages } from '@/hooks/useSpacePages';
 import { useWorkspaceStore } from '@/store/useWorkspaceStore';
 import { toast } from 'sonner';
 
@@ -23,36 +24,67 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import { MoreHorizontal, Edit, Trash, Archive, ArchiveRestore } from 'lucide-react';
+import { MoreHorizontal, Edit, Trash, Archive, ArchiveRestore, Save } from 'lucide-react';
 import EditDialog from './EditDialog';
+import { DEFAULT_SPACE_OPTIONS, type SpaceOptionValues } from './SpaceOptions';
 
 const SPACE_ICONS = ['📋', '🏠', '💼', '🎓', '💻', '🏋️', '🎯', '📚', '🧪', '🌟'];
 
+// (A list cached before these settings existed doesn't have them)
+const optionsOf = (space: Space): SpaceOptionValues => ({
+  refresh: space.refresh ?? DEFAULT_SPACE_OPTIONS.refresh,
+  newPageStart: space.newPageStart ?? DEFAULT_SPACE_OPTIONS.newPageStart,
+});
+
 interface SpaceSettingsMenuProps {
   space: Space;
+}
+
+/** Saves the page on screen, so it is only offered for the open workspace */
+function SaveTemplateItem({ space }: { space: Space }) {
+  const { pageId } = useSpacePages(space);
+  const saveTemplate = useSaveSpaceTemplate();
+
+  return (
+    <DropdownMenuItem
+      disabled={pageId === undefined}
+      onClick={() =>
+        saveTemplate.mutate(
+          { id: space.id, pageId: pageId ?? null },
+          { onSuccess: () => toast.success('Template saved. New pages will start from it.') },
+        )
+      }
+    >
+      <Save className="mr-2 h-4 w-4" />
+      Save as template
+    </DropdownMenuItem>
+  );
 }
 
 export function SpaceSettingsMenu({ space }: SpaceSettingsMenuProps) {
   const updateSpace = useUpdateSpace();
   const deleteSpace = useDeleteSpace();
   const { activeSpaceId, setActiveSpace } = useWorkspaceStore();
+  const isActive = activeSpaceId === space.id;
 
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
   const [editName, setEditName] = useState(space.name);
   const [editIcon, setEditIcon] = useState(space.icon || '📋');
+  const [options, setOptions] = useState(() => optionsOf(space));
 
   // Reset form when space changes
   React.useEffect(() => {
     setEditName(space.name);
     setEditIcon(space.icon || '📋');
+    setOptions(optionsOf(space));
   }, [space]);
 
   const handleUpdateSpace = () => {
     if (!editName.trim()) return;
     updateSpace.mutate(
-      { id: space.id, name: editName.trim(), icon: editIcon },
+      { id: space.id, name: editName.trim(), icon: editIcon, ...options },
       {
         onSuccess: () => {
           toast.success('Workspace updated');
@@ -123,6 +155,7 @@ export function SpaceSettingsMenu({ space }: SpaceSettingsMenuProps) {
             <Edit className="mr-2 h-4 w-4" />
             Edit workspace
           </DropdownMenuItem>
+          {isActive && options.refresh !== 'NONE' && <SaveTemplateItem space={space} />}
 
           {space.isArchived ? (
             <DropdownMenuItem onClick={handleRestore}>
@@ -154,6 +187,9 @@ export function SpaceSettingsMenu({ space }: SpaceSettingsMenuProps) {
         setEditIcon={setEditIcon}
         editName={editName}
         setEditName={setEditName}
+        options={options}
+        setOptions={setOptions}
+        hasTemplate={!!space.hasTemplate}
         handleUpdateSpace={handleUpdateSpace}
         isPending={updateSpace.isPending}
       />

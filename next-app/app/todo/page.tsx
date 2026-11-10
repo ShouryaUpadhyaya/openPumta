@@ -4,13 +4,16 @@ import React, { useEffect, useState, Suspense, useMemo } from 'react';
 import { useSpaces, useCreateSpace } from '@/hooks/useSpaces';
 import { SpaceNav } from './components/SpaceNav';
 import WorkspaceCanvas from './components/WorkspaceCanvas';
+import { PageNav } from './components/PageNav';
+import type { SpaceOptionValues } from './components/SpaceOptions';
+import { useSpacePages } from '@/hooks/useSpacePages';
 import { SpaceSettingsMenu } from './components/SpaceSettingsMenu';
 import { CreateSpaceModal } from './components/CreateSpaceModal';
 
 import { useWorkspaceStore } from '@/store/useWorkspaceStore';
 import { useOnboardingStore } from '@/store/useOnboardingStore';
 import { toast } from 'sonner';
-import { LayoutDashboard, Plus } from 'lucide-react';
+import { LayoutDashboard, Loader2, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { TodoSkeleton } from './components/TodoSkeleton';
 
@@ -44,9 +47,9 @@ function WorkspaceInner() {
     }
   }, [spaces, activeSpaceId, setActiveSpace, activeSpaces]);
 
-  const handleCreateSpace = (name: string, icon: string) => {
+  const handleCreateSpace = (name: string, icon: string, options: SpaceOptionValues) => {
     createSpace.mutate(
-      { name, icon },
+      { name, icon, ...options },
       {
         onSuccess: (space) => {
           setActiveSpace(space.id);
@@ -58,12 +61,13 @@ function WorkspaceInner() {
     );
   };
 
+  // Active space object (may be archived — user can browse archived spaces)
+  const activeSpace = spaces?.find((s) => s.id === activeSpaceId);
+  const { pages, pageId, isError: pagesFailed, refetch: refetchPages } = useSpacePages(activeSpace);
+
   if (spacesLoading) {
     return <TodoSkeleton />;
   }
-
-  // Active space object (may be archived — user can browse archived spaces)
-  const activeSpace = spaces?.find((s) => s.id === activeSpaceId);
 
   // ── No spaces at all ─────────────────────────────────────────────────────────
   if (!spaces || (activeSpaces.length === 0 && archivedSpaces.length === 0)) {
@@ -114,7 +118,7 @@ function WorkspaceInner() {
       <div className="flex flex-col border-b border-border/30 pb-3 pt-4 max-lg:landscape:pb-2 max-lg:landscape:pt-2 gap-3 max-lg:landscape:gap-1">
         {/* Space title row */}
         <div className="px-4 flex items-center justify-between gap-4">
-          <div className="group flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
             {activeSpace?.icon && (
               <span className="text-2xl leading-none shrink-0">{activeSpace.icon}</span>
             )}
@@ -126,22 +130,23 @@ function WorkspaceInner() {
                 </span>
               )}
             </h1>
-            <div className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100 transition-opacity">
-              {activeSpace && <SpaceSettingsMenu space={activeSpace} />}
-            </div>
+            {activeSpace && <SpaceSettingsMenu space={activeSpace} />}
           </div>
 
-          {/* Quick-add workspace button in header */}
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground"
-            onClick={() => setIsCreateModalOpen(true)}
-            aria-label="Create new workspace"
-            title="New workspace"
-          >
-            <Plus className="h-4 w-4" />
-          </Button>
+          <div className="flex items-center gap-1 shrink-0">
+            {activeSpace && <PageNav space={activeSpace} pages={pages} pageId={pageId} />}
+            {/* Quick-add workspace button in header */}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground"
+              onClick={() => setIsCreateModalOpen(true)}
+              aria-label="Create new workspace"
+              title="New workspace"
+            >
+              <Plus className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
 
         <SpaceNav
@@ -153,12 +158,25 @@ function WorkspaceInner() {
 
       {/* ── Canvas ── */}
       <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-        {!activeSpaceId ? (
+        {!activeSpace ? (
           <div className="flex items-center justify-center h-40 text-muted-foreground text-sm">
             Select a workspace to get started
           </div>
+        ) : pageId === undefined ? (
+          <div className="flex-1 flex flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
+            {pagesFailed ? (
+              <>
+                This workspace couldn&apos;t be loaded.
+                <Button variant="outline" size="sm" onClick={() => refetchPages()}>
+                  Try again
+                </Button>
+              </>
+            ) : (
+              <Loader2 className="h-6 w-6 animate-spin text-primary" />
+            )}
+          </div>
         ) : (
-          <WorkspaceCanvas />
+          <WorkspaceCanvas key={`${activeSpace.id}-${pageId}`} pageId={pageId} />
         )}
       </div>
 

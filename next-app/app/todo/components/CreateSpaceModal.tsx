@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { Loader2 } from 'lucide-react';
+import { DEFAULT_SPACE_OPTIONS, SpaceOptions, type SpaceOptionValues } from './SpaceOptions';
 
 const SPACE_ICONS = [
   '📋',
@@ -39,7 +40,7 @@ const SPACE_ICONS = [
 interface CreateSpaceModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onCreateSpace: (name: string, icon: string) => void;
+  onCreateSpace: (name: string, icon: string, options: SpaceOptionValues) => void;
   isLoading?: boolean;
 }
 
@@ -51,6 +52,7 @@ export function CreateSpaceModal({
 }: CreateSpaceModalProps) {
   const [name, setName] = useState('');
   const [icon, setIcon] = useState('📋');
+  const [options, setOptions] = useState(DEFAULT_SPACE_OPTIONS);
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Focus the input when the modal mounts (after animation)
@@ -63,7 +65,7 @@ export function CreateSpaceModal({
     e.preventDefault();
     const trimmed = name.trim();
     if (!trimmed || isLoading) return;
-    onCreateSpace(trimmed, icon);
+    onCreateSpace(trimmed, icon, options);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -81,7 +83,7 @@ export function CreateSpaceModal({
         </DialogHeader>
 
         <form onSubmit={handleSubmit}>
-          <div className="px-6 py-5 flex flex-col gap-5">
+          <div className="px-6 py-5 flex flex-col gap-5 max-h-[calc(90dvh-10rem)] overflow-y-auto">
             {/* Icon Picker */}
             <div className="flex flex-col gap-2">
               <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -130,6 +132,8 @@ export function CreateSpaceModal({
                 />
               </div>
             </div>
+
+            <SpaceOptions value={options} onChange={setOptions} />
           </div>
 
           {/* Footer */}
