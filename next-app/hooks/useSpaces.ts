@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
-import type { NewPageStart, Space, SpaceRefresh, SpaceView } from '@/types/space';
+import type { KanbanColumn, NewPageStart, Space, SpaceRefresh, SpaceView } from '@/types/space';
 
 export type { Space };
 
@@ -61,6 +61,30 @@ export const useSaveSpaceTemplate = () => {
       await api.put(`/spaces/${id}/template`, { pageId });
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['spaces'] }),
+  });
+};
+
+export const useUpdateColumns = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, columns }: { id: number; columns: KanbanColumn[] }) => {
+      await api.put(`/spaces/${id}/columns`, { columns });
+    },
+    onMutate: async ({ id, columns }) => {
+      await queryClient.cancelQueries({ queryKey: ['spaces'] });
+      const previous = queryClient.getQueryData<Space[]>(['spaces']);
+      queryClient.setQueryData<Space[]>(['spaces'], (old) =>
+        old?.map((s) => (s.id === id ? { ...s, kanbanColumns: columns } : s)),
+      );
+      return { previous };
+    },
+    onError: (_error, _variables, context) =>
+      queryClient.setQueryData(['spaces'], context?.previous),
+    onSettled: (_data, _error, { id }) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['spaces'] }),
+        queryClient.invalidateQueries({ queryKey: ['kanbanCards', id] }),
+      ]),
   });
 };
 

@@ -133,7 +133,20 @@ export function CreateSpaceModal({
               </div>
             </div>
 
-            <SpaceOptions value={options} onChange={setOptions} />
+            <SpaceOptions
+              value={options}
+              onChange={(next) =>
+                setOptions(
+                  next.view === options.view
+                    ? next
+                    : // Unfinished cards usually move along with you; notes start from a template
+                      {
+                        ...next,
+                        newPageStart: next.view === 'KANBAN' ? 'CARRY_OVER' : 'TEMPLATE',
+                      },
+                )
+              }
+            />
           </div>
 
           {/* Footer */}
