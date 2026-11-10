@@ -4,6 +4,7 @@ import React, { useEffect, useState, Suspense, useMemo } from 'react';
 import { useSpaces, useCreateSpace } from '@/hooks/useSpaces';
 import { SpaceNav } from './components/SpaceNav';
 import WorkspaceCanvas from './components/WorkspaceCanvas';
+import KanbanBoard from './components/KanbanBoard';
 import { PageNav } from './components/PageNav';
 import type { SpaceOptionValues } from './components/SpaceOptions';
 import { useSpacePages } from '@/hooks/useSpacePages';
@@ -175,6 +176,8 @@ function WorkspaceInner() {
               <Loader2 className="h-6 w-6 animate-spin text-primary" />
             )}
           </div>
+        ) : activeSpace.view === 'KANBAN' ? (
+          <KanbanBoard key={`${activeSpace.id}-${pageId}`} space={activeSpace} pageId={pageId} />
         ) : (
           <WorkspaceCanvas key={`${activeSpace.id}-${pageId}`} pageId={pageId} />
         )}

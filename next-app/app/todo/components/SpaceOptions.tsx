@@ -2,17 +2,24 @@
 
 import React, { useId } from 'react';
 import { cn } from '@/lib/utils';
-import type { NewPageStart, SpaceRefresh } from '@/types/space';
+import type { NewPageStart, SpaceRefresh, SpaceView } from '@/types/space';
 
 export interface SpaceOptionValues {
+  view: SpaceView;
   refresh: SpaceRefresh;
   newPageStart: NewPageStart;
 }
 
 export const DEFAULT_SPACE_OPTIONS: SpaceOptionValues = {
+  view: 'NOTES',
   refresh: 'NONE',
   newPageStart: 'TEMPLATE',
 };
+
+const VIEWS: { value: SpaceView; label: string }[] = [
+  { value: 'NOTES', label: 'Notes' },
+  { value: 'KANBAN', label: 'Kanban board' },
+];
 
 const REFRESH: { value: SpaceRefresh; label: string }[] = [
   { value: 'NONE', label: 'Never' },
@@ -83,7 +90,7 @@ function Choice<T extends string>({
   );
 }
 
-/** Refresh settings, shared by the create and edit dialogs */
+/** View and refresh settings, shared by the create and edit dialogs */
 export function SpaceOptions({
   value,
   onChange,
@@ -95,13 +102,19 @@ export function SpaceOptions({
 }) {
   const startHint =
     value.newPageStart === 'CARRY_OVER'
-      ? 'Notes are copied as you left them.'
+      ? 'Notes are copied as you left them, along with unfinished cards.'
       : hasTemplate
         ? 'Starts from your saved template, with checklists unticked.'
         : 'No template saved yet, so pages start empty. Set one up on a page, then choose "Save as template" in the workspace menu.';
 
   return (
     <>
+      <Choice
+        label="View"
+        options={VIEWS}
+        value={value.view}
+        onChange={(view) => onChange({ ...value, view })}
+      />
       <Choice
         label="Start a fresh page"
         options={REFRESH}

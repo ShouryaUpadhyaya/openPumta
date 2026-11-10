@@ -24,7 +24,16 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import { MoreHorizontal, Edit, Trash, Archive, ArchiveRestore, Save } from 'lucide-react';
+import {
+  MoreHorizontal,
+  Edit,
+  Trash,
+  Archive,
+  ArchiveRestore,
+  Kanban,
+  Save,
+  StickyNote,
+} from 'lucide-react';
 import EditDialog from './EditDialog';
 import { DEFAULT_SPACE_OPTIONS, type SpaceOptionValues } from './SpaceOptions';
 
@@ -32,6 +41,7 @@ const SPACE_ICONS = ['📋', '🏠', '💼', '🎓', '💻', '🏋️', '🎯', 
 
 // (A list cached before these settings existed doesn't have them)
 const optionsOf = (space: Space): SpaceOptionValues => ({
+  view: space.view ?? DEFAULT_SPACE_OPTIONS.view,
   refresh: space.refresh ?? DEFAULT_SPACE_OPTIONS.refresh,
   newPageStart: space.newPageStart ?? DEFAULT_SPACE_OPTIONS.newPageStart,
 });
@@ -95,6 +105,10 @@ export function SpaceSettingsMenu({ space }: SpaceSettingsMenuProps) {
     );
   };
 
+  const isBoard = space.view === 'KANBAN';
+  const handleSwitchView = () =>
+    updateSpace.mutate({ id: space.id, view: isBoard ? 'NOTES' : 'KANBAN' });
+
   const handleArchive = () => {
     updateSpace.mutate(
       { id: space.id, isArchived: true },
@@ -154,6 +168,14 @@ export function SpaceSettingsMenu({ space }: SpaceSettingsMenuProps) {
           <DropdownMenuItem onClick={() => setIsEditDialogOpen(true)}>
             <Edit className="mr-2 h-4 w-4" />
             Edit workspace
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={handleSwitchView}>
+            {isBoard ? (
+              <StickyNote className="mr-2 h-4 w-4" />
+            ) : (
+              <Kanban className="mr-2 h-4 w-4" />
+            )}
+            {isBoard ? 'Show notes' : 'Show kanban board'}
           </DropdownMenuItem>
           {isActive && options.refresh !== 'NONE' && <SaveTemplateItem space={space} />}
 
