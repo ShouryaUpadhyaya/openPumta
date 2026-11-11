@@ -46,7 +46,10 @@ const chat = asyncHandler(async (req: Request, res: Response) => {
   const userIdNum = Number(userId);
 
   const { message, history = [] } = req.body;
-  if (!message) throw new ApiError(400, 'message is required');
+  if (!message || typeof message !== 'string') throw new ApiError(400, 'message is required');
+  if (!Array.isArray(history) || history.some((m) => typeof m?.content !== 'string')) {
+    throw new ApiError(400, 'history must be a list of { role, content } messages');
+  }
 
   const today = new Date();
   const fourteenDaysAgo = new Date(today);
