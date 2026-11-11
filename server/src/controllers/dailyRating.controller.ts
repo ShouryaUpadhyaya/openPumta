@@ -11,6 +11,20 @@ import { addDays, localDate } from '../notifications/time.js';
 const todayFor = async (userId: number): Promise<string> =>
   localDate(new Date(), (await getDaySettings(userId)).timezone);
 
+// "YYYY-MM-DD" parses as UTC midnight; truncate in UTC too so the @db.Date column gets that
+// calendar day whatever timezone the server runs in.
+const parseReviewDate = (value: unknown): Date => {
+  const text = String(value);
+  const date = new Date(text);
+  date.setUTCHours(0, 0, 0, 0);
+  // Comparing with the input catches "2026-02-31", which parses as 3 March instead of failing
+  const rolledOver = () => text.length === 10 && !date.toISOString().startsWith(text);
+  if (typeof value !== 'string' || Number.isNaN(date.getTime()) || rolledOver()) {
+    throw new ApiError(400, 'date must be a valid YYYY-MM-DD date');
+  }
+  return date;
+};
+
 const createOrUpdateDailyRating = asyncHandler(async (req: Request, res: Response) => {
   const { rating, description, content, date } = req.body || {};
   const userId = req.user?.id;
@@ -20,47 +34,19 @@ const createOrUpdateDailyRating = asyncHandler(async (req: Request, res: Respons
   }
 
   // rating is optional so condion invalid on saving just rating if they just want to save journal content without rating yet
-  if (rating !== undefined && (rating < 1 || rating > 5)) {
-    throw new ApiError(400, 'Rating must be between 1 and 5');
+  if (rating !== undefined && (!Number.isInteger(rating) || rating < 1 || rating > 5)) {
+    throw new ApiError(400, 'Rating must be a whole number between 1 and 5');
   }
 
-  // date is "YYYY-MM-DD", which parses as UTC midnight; truncate in UTC too so the
-  // @db.Date column gets that calendar day whatever timezone the server runs in.
-  const targetDate = date ? new Date(date) : toDbDate(await todayFor(userId));
-  targetDate.setUTCHours(0, 0, 0, 0);
+  const targetDate = date ? parseReviewDate(date) : toDbDate(await todayFor(userId));
 
-  const existingRating = await prisma.dailyRating.findUnique({
-    where: {
-      userId_date: {
-        userId,
-        date: targetDate,
-      },
-    },
+  // One atomic upsert: two saves racing to create the same day must not fail with a conflict.
+  // Fields left out of the request (undefined) keep their saved value.
+  const dailyRating = await prisma.dailyRating.upsert({
+    where: { userId_date: { userId, date: targetDate } },
+    create: { userId, date: targetDate, rating: rating ?? 0, description, content },
+    update: { rating, description, content },
   });
-
-  let dailyRating;
-  if (existingRating) {
-    dailyRating = await prisma.dailyRating.update({
-      where: {
-        id: existingRating.id,
-      },
-      data: {
-        rating: rating !== undefined ? rating : existingRating.rating,
-        description: description !== undefined ? description : existingRating.description,
-        content: content !== undefined ? content : existingRating.content,
-      },
-    });
-  } else {
-    dailyRating = await prisma.dailyRating.create({
-      data: {
-        userId,
-        rating: rating || 0,
-        description,
-        content,
-        date: targetDate,
-      },
-    });
-  }
 
   res.status(200).json(new ApiResponse(200, dailyRating, 'Daily review saved successfully'));
 });
@@ -73,8 +59,7 @@ const getDailyRatingByDate = asyncHandler(async (req: Request, res: Response) =>
     throw new ApiError(401, 'Unauthorized');
   }
 
-  const targetDate = dateStr ? new Date(dateStr) : toDbDate(await todayFor(userId));
-  targetDate.setUTCHours(0, 0, 0, 0);
+  const targetDate = dateStr ? parseReviewDate(dateStr) : toDbDate(await todayFor(userId));
 
   const dailyRating = await prisma.dailyRating.findUnique({
     where: {
