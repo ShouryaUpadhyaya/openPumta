@@ -158,7 +158,10 @@ export function moodTrend(ratings: DailyRating[], today: Date = new Date()) {
   const prevWeek = lastNDays(7, prevWeekEnd);
 
   const ratingByDay: Record<string, number> = {};
-  for (const r of ratings) ratingByDay[dayKey(r.date)] = r.rating;
+  for (const r of ratings) {
+    // 0 means a journal entry without a rating. The date is a calendar day at UTC midnight.
+    if (r.rating > 0) ratingByDay[r.date.toISOString().slice(0, 10)] = r.rating;
+  }
 
   const thisVals = thisWeek.map((d) => ratingByDay[d]).filter((v) => v != null) as number[];
   const prevVals = prevWeek.map((d) => ratingByDay[d]).filter((v) => v != null) as number[];

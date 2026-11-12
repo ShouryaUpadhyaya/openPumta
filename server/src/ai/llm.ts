@@ -1,4 +1,5 @@
 import { Metrics } from './engine.js';
+import { ApiError } from '../utils/ApiError.js';
 
 function metricsToContext(m: Metrics): string {
   const lines: string[] = [];
@@ -61,7 +62,7 @@ export function buildChatPrompt(
 
 export async function callGroq(prompt: string): Promise<string> {
   const key = process.env.GROQ_API_KEY;
-  if (!key) throw new Error('GROQ_API_KEY not set in environment');
+  if (!key) throw new ApiError(503, 'The AI coach is not set up on this server');
 
   const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
@@ -75,11 +76,12 @@ export async function callGroq(prompt: string): Promise<string> {
       temperature: 0.7,
       max_tokens: 1000,
     }),
+    signal: AbortSignal.timeout(30_000),
   });
 
   if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`Groq error ${res.status}: ${text}`);
+    console.error(`Groq error ${res.status}: ${await res.text()}`);
+    throw new ApiError(502, 'The AI coach is unavailable right now, please try again later');
   }
 
   const data = await res.json();
