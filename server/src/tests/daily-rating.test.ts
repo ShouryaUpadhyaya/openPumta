@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { prisma } from '../../prisma/prismaClient.js';
 import {
   createOrUpdateDailyRating,
+  getDailyRatingByDate,
   getDailyRatingStats,
 } from '../controllers/dailyRating.controller.js';
 import { addDays } from '../notifications/time.js';
@@ -58,5 +59,34 @@ describe('daily rating stats', () => {
     vi.useFakeTimers({ now: new Date('2026-03-10T21:00:00Z'), toFake: ['Date'] });
     const { body } = await call(createOrUpdateDailyRating, userId, { body: { rating: 4 } });
     expect(body.data.date.toISOString().slice(0, 10)).toBe('2026-03-11');
+  });
+});
+
+describe('saving a daily rating', () => {
+  const save = (body: object) => call(createOrUpdateDailyRating, userId, { body });
+
+  it.each([3.5, '4', null, 0, 6])('rejects a rating of %j', async (rating) => {
+    await expect(save({ rating, date: '2026-03-10' })).rejects.toMatchObject({ statusCode: 400 });
+    expect(await prisma.dailyRating.count({ where: { userId } })).toBe(0);
+  });
+
+  it.each(['nope', '2026-02-31', '2026-13-01', 20260310])('rejects the date %j', async (date) => {
+    await expect(save({ rating: 4, date })).rejects.toMatchObject({ statusCode: 400 });
+    await expect(call(getDailyRatingByDate, userId, { query: { date } })).rejects.toMatchObject({
+      statusCode: 400,
+    });
+    expect(await prisma.dailyRating.count({ where: { userId } })).toBe(0);
+  });
+
+  it('keeps fields that a later save leaves out', async () => {
+    await save({ rating: 4, date: '2026-03-10', content: { journal: 'hi' } });
+    const { body } = await save({ rating: 5, date: '2026-03-10' });
+    expect(body.data).toMatchObject({ rating: 5, content: { journal: 'hi' } });
+  });
+
+  it('accepts simultaneous first saves for the same day', async () => {
+    const saves = Array.from({ length: 5 }, () => save({ rating: 4, date: '2026-03-10' }));
+    await expect(Promise.all(saves)).resolves.toHaveLength(5);
+    expect(await prisma.dailyRating.count({ where: { userId } })).toBe(1);
   });
 });
