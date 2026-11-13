@@ -20,12 +20,18 @@ const errorHandler = (err: any, req: Request, res: Response, _next: NextFunction
         error = new ApiError(400, `Database error: ${err.code}`);
         break;
     }
+  } else if (err instanceof Prisma.PrismaClientValidationError) {
+    // A value of the wrong type reached a query, e.g. an id of "abc". The error's own message
+    // is the whole query plus a source excerpt, so log it and send something readable.
+    console.error(`${req.method} ${req.originalUrl}:`, err);
+    error = new ApiError(400, 'Invalid request data');
   }
 
   if (!(error instanceof ApiError)) {
     const statusCode =
       error.statusCode || (error.name === 'PrismaClientKnownRequestError' ? 400 : 500);
-    const message = error.message || 'Internal Server Error';
+    if (statusCode >= 500) console.error(`${req.method} ${req.originalUrl}:`, err);
+    const message = statusCode < 500 && error.message ? error.message : 'Internal Server Error';
     error = new ApiError(statusCode, message, error?.errors || [], err.stack);
   }
 
