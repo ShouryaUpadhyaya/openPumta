@@ -67,3 +67,47 @@ describe('deleting a subject whose timer is running', () => {
     expect(log.endedAt).toEqual(deletedAt);
   });
 });
+
+describe('session times', () => {
+  const editLog = (logId: number, body: object) =>
+    call(updateSubjectLog, userId, { params: { ...params(), logId }, body });
+
+  it('never ends a session before it started or in the future', async () => {
+    const { body: started } = await start();
+    const early = await end({ endedAt: new Date(Date.now() - HOUR).toISOString() });
+    expect(early.body.data.endedAt).toEqual(started.data.startedAt);
+
+    await start();
+    const late = await end({ endedAt: new Date(Date.now() + HOUR).toISOString() });
+    expect(late.body.data.endedAt.getTime()).toBeLessThanOrEqual(Date.now());
+  });
+
+  it('rejects an edit that would corrupt a finished session', async () => {
+    const log = await prisma.subjectLog.create({
+      data: {
+        subjectId,
+        startedAt: new Date('2026-03-10T10:00:00Z'),
+        endedAt: new Date('2026-03-10T11:00:00Z'),
+      },
+    });
+    const bad = [
+      { endedAt: '2026-03-10T09:00:00Z' },
+      { startedAt: '2026-03-10T12:00:00Z' },
+      { startedAt: 'nope' },
+      { startedAt: null },
+      { endedAt: null }, // would turn it back into a running timer
+    ];
+    for (const body of bad) {
+      await expect(editLog(log.id, body)).rejects.toMatchObject({ statusCode: 400 });
+    }
+    expect(await prisma.subjectLog.findUnique({ where: { id: log.id } })).toEqual(log);
+  });
+
+  it('lets the start of a running session be corrected', async () => {
+    const { body } = await start();
+    const startedAt = new Date(Date.now() - HOUR);
+    const { status } = await editLog(body.data.id, { startedAt, endedAt: null });
+    expect(status).toBe(200);
+    expect(await openLogs()).toBe(1);
+  });
+});

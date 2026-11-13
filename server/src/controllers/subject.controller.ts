@@ -16,6 +16,12 @@ const filterOwnedHabitIds = async (userId: number, ids: unknown[]): Promise<numb
   return owned.map((h) => h.id);
 };
 
+const parseTime = (value: unknown, field: string): Date => {
+  const time = new Date(typeof value === 'string' || value instanceof Date ? value : NaN);
+  if (Number.isNaN(time.getTime())) throw new ApiError(400, `${field} must be a valid date`);
+  return time;
+};
+
 const getAllSubject = asyncHandler(async (req: Request, res: Response) => {
   const userId = req.user?.id;
   const { to, from } = req.query;
@@ -279,7 +285,8 @@ const startSubjectLog = asyncHandler(async (req: Request, res: Response) => {
 
 const endSubjectLog = asyncHandler(async (req: Request, res: Response) => {
   const { subjectId } = req.params;
-  const { endedAt, from, to } = req.body;
+  const { from, to } = req.body;
+  const requestedEnd = req.body.endedAt ? parseTime(req.body.endedAt, 'endedAt') : new Date();
   const subjectIdNum = Number(subjectId);
   const userId = req.user?.id;
 
@@ -300,10 +307,16 @@ const endSubjectLog = asyncHandler(async (req: Request, res: Response) => {
       throw new ApiError(404, 'Subject timer not found');
     }
 
+    // The end comes from the browser's clock, which can be off from ours. Keep it between the
+    // start and now, or a short session gets a negative length and a long one ends in the future.
+    const endedAt = new Date(
+      Math.max(activeLog.startedAt.getTime(), Math.min(requestedEnd.getTime(), Date.now())),
+    );
+
     const endedLog = await tx.subjectLog.update({
       where: { id: activeLog.id },
       data: {
-        endedAt: endedAt ? new Date(endedAt) : new Date(),
+        endedAt,
       },
       include: {
         subject: {
@@ -479,7 +492,6 @@ const getAllSubjectsWithLogs = asyncHandler(async (req: Request, res: Response) 
 
 const updateSubjectLog = asyncHandler(async (req: Request, res: Response) => {
   const { logId } = req.params;
-  const { startedAt, endedAt } = req.body;
   const logIdNum = Number(logId);
   const userId = req.user?.id;
 
@@ -498,12 +510,21 @@ const updateSubjectLog = asyncHandler(async (req: Request, res: Response) => {
     throw new ApiError(404, 'Subject log not found');
   }
 
+  const startedAt =
+    req.body.startedAt !== undefined ? parseTime(req.body.startedAt, 'startedAt') : log.startedAt;
+  const endedAt = req.body.endedAt ? parseTime(req.body.endedAt, 'endedAt') : null;
+  // Clearing the end of a finished session would turn it back into a running timer
+  if (req.body.endedAt !== undefined && !endedAt && log.endedAt) {
+    throw new ApiError(400, 'End time is required');
+  }
+  const end = endedAt ?? log.endedAt;
+  if (end && end < startedAt) {
+    throw new ApiError(400, 'End time cannot be before start time');
+  }
+
   const updatedLog = await prisma.subjectLog.update({
     where: { id: logIdNum },
-    data: {
-      ...(startedAt !== undefined && { startedAt: new Date(startedAt) }),
-      ...(endedAt !== undefined && { endedAt: endedAt ? new Date(endedAt) : null }),
-    },
+    data: { startedAt, endedAt: end },
   });
 
   res.status(200).json(new ApiResponse(200, updatedLog, 'Subject log updated successfully'));
