@@ -157,17 +157,26 @@ const deleteSubject = asyncHandler(async (req: Request, res: Response) => {
   const idNum = Number(id);
   const userId = req.user?.id;
 
-  // Soft delete and verify ownership
-  const subject = await prisma.subject.updateMany({
-    where: {
-      id: idNum,
-      userId: Number(userId),
-    },
-    data: {
-      deleted: true,
-      deletedAt: new Date(),
-    },
-  });
+  const now = new Date();
+  const [subject] = await prisma.$transaction([
+    // Soft delete and verify ownership
+    prisma.subject.updateMany({
+      where: {
+        id: idNum,
+        userId: Number(userId),
+      },
+      data: {
+        deleted: true,
+        deletedAt: now,
+      },
+    }),
+    // A running timer can't be stopped once its subject is gone, so stop it here. Otherwise it
+    // ends when another subject is started, counting all the time in between as focus time.
+    prisma.subjectLog.updateMany({
+      where: { subject: { id: idNum, userId: Number(userId) }, endedAt: null, deleted: false },
+      data: { endedAt: now },
+    }),
+  ]);
 
   if (subject.count === 0) {
     throw new ApiError(404, 'Subject not found');
