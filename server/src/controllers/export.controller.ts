@@ -27,9 +27,15 @@ const exportUserData = asyncHandler(async (req: Request, res: Response) => {
         include: { log: { where: { deleted: false } } },
       },
       toDo: {
-        include: { toDoLog: true },
+        where: { deleted: false },
+        include: { toDoLog: { where: { deleted: false } } },
       },
       dailyRatings: true,
+      spaces: {
+        where: { deleted: false },
+        orderBy: { order: 'asc' },
+        include: { textBoxes: { where: { deleted: false } } },
+      },
     },
   });
 
@@ -48,6 +54,7 @@ const exportUserData = asyncHandler(async (req: Request, res: Response) => {
     habits: user.habits,
     todos: user.toDo,
     dailyRatings: user.dailyRatings,
+    workspaces: user.spaces,
     exportedAt: new Date().toISOString(),
   };
 
@@ -63,6 +70,12 @@ ${exportData.subjects.map((s: any) => `- ${s.name} (Goal: ${s.goalWorkSecs / 360
 
 -- Habits (${exportData.habits.length}) --
 ${exportData.habits.map((h: any) => `- ${h.name} (Logs: ${h.log.length})`).join('\n')}
+
+-- Tasks (${exportData.todos.length}) --
+${exportData.todos.map((t: any) => `- ${t.title} (${t.status})`).join('\n')}
+
+-- Workspaces (${exportData.workspaces.length}) --
+${exportData.workspaces.map((w: any) => `- ${w.name} (Notes: ${w.textBoxes.length})`).join('\n')}
 
 -- Daily Ratings (${exportData.dailyRatings.length}) --
 ${exportData.dailyRatings.map((d: any) => `- [${d.date.toISOString().split('T')[0]}] Rating: ${d.rating}/5`).join('\n')}
