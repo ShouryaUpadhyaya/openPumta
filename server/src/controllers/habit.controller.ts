@@ -3,6 +3,7 @@ import { prisma } from '../../prisma/prismaClient.js';
 import asyncHandler from '../utils/asyncHandler.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { ApiError } from '../utils/ApiError.js';
+import { assertNameFree, findArchived, parseName } from '../utils/names.js';
 import { startOfDay, endOfDay, setHours as setDateHours } from 'date-fns';
 import { isValidHHMM } from '../notifications/time.js';
 
@@ -57,12 +58,13 @@ const getAllHabits = asyncHandler(async (req: Request, res: Response) => {
 });
 
 const createHabit = asyncHandler(async (req: Request, res: Response) => {
-  const { name, description, difficulty, subjectIds, autoCompleteTime, badDayPlan } = req.body;
+  const { description, difficulty, subjectIds, autoCompleteTime, badDayPlan } = req.body;
+  const name = parseName(req.body.name);
   const reminderTime = parseReminderTime(req.body.reminderTime);
   const userId = req.user?.id;
 
-  if (!userId || !name) {
-    throw new ApiError(400, 'Name is required');
+  if (!userId) {
+    throw new ApiError(401, 'Unauthorized');
   }
 
   const activeHabitCount = await prisma.habit.count({
@@ -81,14 +83,13 @@ const createHabit = asyncHandler(async (req: Request, res: Response) => {
     : [];
 
   // Check if a soft-deleted habit with the same name exists — restore it instead
-  const existing = await prisma.habit.findFirst({
-    where: {
-      userId: Number(userId),
-      name: { equals: name.trim(), mode: 'insensitive' },
-      deleted: true,
-    },
-    include: { subjects: true },
-  });
+  const existing = findArchived(
+    await prisma.habit.findMany({
+      where: { userId: Number(userId), deleted: true },
+      include: { subjects: true },
+    }),
+    name,
+  );
 
   if (existing) {
     // Restore the old habit with updated settings, keeping all historical logs
@@ -123,9 +124,14 @@ const createHabit = asyncHandler(async (req: Request, res: Response) => {
       );
   }
 
+  assertNameFree(
+    await prisma.habit.findUnique({ where: { userId_name: { userId: Number(userId), name } } }),
+    'habit',
+  );
+
   const habit = await prisma.habit.create({
     data: {
-      name: name.trim(),
+      name,
       userId: Number(userId),
       description: description || '',
       difficulty: difficulty || 'MID',
@@ -148,8 +154,8 @@ const createHabit = asyncHandler(async (req: Request, res: Response) => {
 
 const updateHabit = asyncHandler(async (req: Request, res: Response) => {
   const { id } = req.params;
-  const { name, description, difficulty, subjectIds, deleted, autoCompleteTime, badDayPlan } =
-    req.body;
+  const { description, difficulty, subjectIds, deleted, autoCompleteTime, badDayPlan } = req.body;
+  const name = req.body.name === undefined ? undefined : parseName(req.body.name);
   const reminderTime = parseReminderTime(req.body.reminderTime);
   const idNum = Number(id);
   const userId = req.user?.id;
@@ -160,6 +166,14 @@ const updateHabit = asyncHandler(async (req: Request, res: Response) => {
 
   if (!existingHabit) {
     throw new ApiError(404, 'Habit not found');
+  }
+
+  if (name !== undefined) {
+    assertNameFree(
+      await prisma.habit.findUnique({ where: { userId_name: { userId: Number(userId), name } } }),
+      'habit',
+      idNum,
+    );
   }
 
   const resolvedSubjects =
