@@ -3,6 +3,7 @@ import { Request, Response } from 'express';
 import asyncHandler from '../utils/asyncHandler.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
+import { withUserLock } from '../utils/userLock.js';
 
 // Keep only habit IDs that belong to this user, so a subject can't be linked to someone else's habit
 const filterOwnedHabitIds = async (userId: number, ids: unknown[]): Promise<number[]> => {
@@ -243,23 +244,26 @@ const startSubjectLog = asyncHandler(async (req: Request, res: Response) => {
     throw new ApiError(404, 'Subject not found');
   }
 
-  // End any currently active logs for this user before starting a new one
-  await prisma.subjectLog.updateMany({
-    where: {
-      subject: { userId: Number(userId) },
-      endedAt: null,
-      deleted: false,
-    },
-    data: {
-      endedAt: new Date(),
-    },
-  });
+  const log = await withUserLock(subject.userId, async (tx) => {
+    const now = new Date();
+    // End any currently active logs for this user before starting a new one
+    await tx.subjectLog.updateMany({
+      where: {
+        subject: { userId: subject.userId },
+        endedAt: null,
+        deleted: false,
+      },
+      data: {
+        endedAt: now,
+      },
+    });
 
-  const log = await prisma.subjectLog.create({
-    data: {
-      subjectId: subjectIdNum,
-      startedAt: new Date(),
-    },
+    return tx.subjectLog.create({
+      data: {
+        subjectId: subjectIdNum,
+        startedAt: now,
+      },
+    });
   });
   res.status(200).json(new ApiResponse(200, log, 'Started Subject Timer'));
 });
@@ -270,92 +274,96 @@ const endSubjectLog = asyncHandler(async (req: Request, res: Response) => {
   const subjectIdNum = Number(subjectId);
   const userId = req.user?.id;
 
-  const activeLog = await prisma.subjectLog.findFirst({
-    where: {
-      subjectId: subjectIdNum,
-      endedAt: null,
-      deleted: false,
-      subject: {
-        userId: Number(userId),
+  const updatedLog = await withUserLock(Number(userId), async (tx) => {
+    const activeLog = await tx.subjectLog.findFirst({
+      where: {
+        subjectId: subjectIdNum,
+        endedAt: null,
         deleted: false,
+        subject: {
+          userId: Number(userId),
+          deleted: false,
+        },
       },
-    },
-  });
+    });
 
-  if (!activeLog) {
-    throw new ApiError(404, 'Subject timer not found');
-  }
+    if (!activeLog) {
+      throw new ApiError(404, 'Subject timer not found');
+    }
 
-  const updatedLog = await prisma.subjectLog.update({
-    where: { id: activeLog.id },
-    data: {
-      endedAt: endedAt ? new Date(endedAt) : new Date(),
-    },
-    include: {
-      subject: {
-        include: {
-          habits: {
-            where: { deleted: false },
+    const endedLog = await tx.subjectLog.update({
+      where: { id: activeLog.id },
+      data: {
+        endedAt: endedAt ? new Date(endedAt) : new Date(),
+      },
+      include: {
+        subject: {
+          include: {
+            habits: {
+              where: { deleted: false },
+            },
           },
         },
       },
-    },
-  });
+    });
 
-  // Auto-Complete linked habits logic
-  let startBoundary = new Date();
-  startBoundary.setHours(0, 0, 0, 0);
+    // Auto-Complete linked habits logic
+    let startBoundary = new Date();
+    startBoundary.setHours(0, 0, 0, 0);
 
-  if (from && to) {
-    startBoundary = new Date(from as string);
-  }
-
-  const todaysLogs = await prisma.subjectLog.findMany({
-    where: {
-      subjectId: subjectIdNum,
-      startedAt: { gte: startBoundary },
-      endedAt: { not: null },
-      deleted: false,
-    },
-  });
-
-  let totalSecs = 0;
-  for (const log of todaysLogs) {
-    if (log.endedAt) {
-      totalSecs += Math.floor(
-        (new Date(log.endedAt).getTime() - new Date(log.startedAt).getTime()) / 1000,
-      );
+    if (from && to) {
+      startBoundary = new Date(from as string);
     }
-  }
 
-  for (const habit of updatedLog.subject.habits) {
-    const threshold =
-      habit.autoCompleteTime !== null && habit.autoCompleteTime !== undefined
-        ? habit.autoCompleteTime
-        : updatedLog.subject.goalWorkSecs > 0
-          ? updatedLog.subject.goalWorkSecs
-          : null;
-
-    if (threshold === null || totalSecs < threshold) continue;
-
-    const existingHabitLog = await prisma.habitTimeLog.findFirst({
+    const todaysLogs = await tx.subjectLog.findMany({
       where: {
-        habitId: habit.id,
+        subjectId: subjectIdNum,
         startedAt: { gte: startBoundary },
+        endedAt: { not: null },
         deleted: false,
       },
     });
 
-    if (!existingHabitLog) {
-      await prisma.habitTimeLog.create({
-        data: {
+    let totalSecs = 0;
+    for (const log of todaysLogs) {
+      if (log.endedAt) {
+        totalSecs += Math.floor(
+          (new Date(log.endedAt).getTime() - new Date(log.startedAt).getTime()) / 1000,
+        );
+      }
+    }
+
+    for (const habit of endedLog.subject.habits) {
+      const threshold =
+        habit.autoCompleteTime !== null && habit.autoCompleteTime !== undefined
+          ? habit.autoCompleteTime
+          : endedLog.subject.goalWorkSecs > 0
+            ? endedLog.subject.goalWorkSecs
+            : null;
+
+      if (threshold === null || totalSecs < threshold) continue;
+
+      const existingHabitLog = await tx.habitTimeLog.findFirst({
+        where: {
           habitId: habit.id,
-          startedAt: new Date(),
-          endedAt: new Date(),
+          startedAt: { gte: startBoundary },
+          deleted: false,
         },
       });
+
+      if (!existingHabitLog) {
+        await tx.habitTimeLog.create({
+          data: {
+            habitId: habit.id,
+            startedAt: new Date(),
+            endedAt: new Date(),
+          },
+        });
+      }
     }
-  }
+
+    return endedLog;
+  });
 
   res.status(200).json(new ApiResponse(200, updatedLog, 'Ended Subject Timer'));
 });
