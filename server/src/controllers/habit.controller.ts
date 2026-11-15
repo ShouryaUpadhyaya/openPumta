@@ -360,7 +360,6 @@ const getHabitDashboardData = asyncHandler(async (req: Request, res: Response) =
   const { date } = req.query;
 
   const targetDate = date ? new Date(date as string) : new Date();
-  const isPastDate = date && targetDate < startOfDay(new Date());
 
   // Use passed boundaries if available, otherwise default to midnight
   let startBoundary = startOfDay(targetDate);
@@ -370,6 +369,9 @@ const getHabitDashboardData = asyncHandler(async (req: Request, res: Response) =
     startBoundary = new Date(req.query.from as string);
     endBoundary = new Date(req.query.to as string);
   }
+
+  // Judge by the user's window: the server's own date can still be on the day before
+  const isPastDate = endBoundary < new Date();
 
   // For past dates: include habits that existed at that time (not yet deleted)
   // For today: only active habits
