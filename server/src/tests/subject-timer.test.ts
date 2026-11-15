@@ -50,3 +50,20 @@ describe('simultaneous timer requests', () => {
     expect(await prisma.habitTimeLog.count({ where: { habit: { userId } } })).toBe(1);
   });
 });
+
+describe('deleting a subject whose timer is running', () => {
+  it('ends the session at that moment', async () => {
+    const other = await prisma.subject.create({ data: { userId, name: 'Physics' } });
+    const { body } = await start();
+    const { body: deleted } = await call(deleteSubject, userId, { params: { id: subjectId } });
+    expect(deleted.success).toBe(true);
+
+    const deletedAt = (await prisma.subject.findUniqueOrThrow({ where: { id: subjectId } }))
+      .deletedAt!;
+    // Starting another subject used to close it now, crediting the time since the delete
+    await new Promise((r) => setTimeout(r, 20));
+    await call(startSubjectLog, userId, { params: { subjectId: other.id } });
+    const log = await prisma.subjectLog.findUniqueOrThrow({ where: { id: body.data.id } });
+    expect(log.endedAt).toEqual(deletedAt);
+  });
+});
