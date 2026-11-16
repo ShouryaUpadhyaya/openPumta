@@ -3,7 +3,9 @@ import { Request, Response } from 'express';
 import asyncHandler from '../utils/asyncHandler.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
+import { getDaySettings } from '../utils/userDay.js';
 import { withUserLock } from '../utils/userLock.js';
+import { dayWindow, logicalDate } from '../notifications/time.js';
 
 // Keep only habit IDs that belong to this user, so a subject can't be linked to someone else's habit
 const filterOwnedHabitIds = async (userId: number, ids: unknown[]): Promise<number[]> => {
@@ -290,6 +292,8 @@ const endSubjectLog = asyncHandler(async (req: Request, res: Response) => {
   const subjectIdNum = Number(subjectId);
   const userId = req.user?.id;
 
+  const { timezone, startOfDay } = await getDaySettings(Number(userId));
+
   const updatedLog = await withUserLock(Number(userId), async (tx) => {
     const activeLog = await tx.subjectLog.findFirst({
       where: {
@@ -329,22 +333,29 @@ const endSubjectLog = asyncHandler(async (req: Request, res: Response) => {
       },
     });
 
-    // Auto-Complete linked habits logic
-    let startBoundary = new Date();
-    startBoundary.setHours(0, 0, 0, 0);
-
-    if (from && to) {
-      startBoundary = new Date(from as string);
+    // Auto-Complete linked habits logic, for the day the session belongs to. That is usually the
+    // client's `from`..`to` (its today), but a session that ran out while the app was closed is
+    // only reported on the next visit, which can be a day later.
+    let dayStart = new Date(from);
+    let dayEnd = new Date(to);
+    if (!(activeLog.startedAt >= dayStart && activeLog.startedAt <= dayEnd)) {
+      const date = logicalDate(activeLog.startedAt, timezone, startOfDay);
+      const window = dayWindow(date, timezone, startOfDay);
+      dayStart = window.from;
+      dayEnd = new Date(window.to.getTime() - 1);
     }
 
     const todaysLogs = await tx.subjectLog.findMany({
       where: {
         subjectId: subjectIdNum,
-        startedAt: { gte: startBoundary },
+        startedAt: { gte: dayStart, lte: dayEnd },
         endedAt: { not: null },
         deleted: false,
       },
     });
+
+    const now = new Date();
+    const completedAt = [now, endedAt].find((t) => t >= dayStart && t <= dayEnd) ?? dayEnd;
 
     let totalSecs = 0;
     for (const log of todaysLogs) {
@@ -368,7 +379,7 @@ const endSubjectLog = asyncHandler(async (req: Request, res: Response) => {
       const existingHabitLog = await tx.habitTimeLog.findFirst({
         where: {
           habitId: habit.id,
-          startedAt: { gte: startBoundary },
+          startedAt: { gte: dayStart, lte: dayEnd },
           deleted: false,
         },
       });
@@ -377,8 +388,8 @@ const endSubjectLog = asyncHandler(async (req: Request, res: Response) => {
         await tx.habitTimeLog.create({
           data: {
             habitId: habit.id,
-            startedAt: new Date(),
-            endedAt: new Date(),
+            startedAt: completedAt,
+            endedAt: completedAt,
           },
         });
       }
