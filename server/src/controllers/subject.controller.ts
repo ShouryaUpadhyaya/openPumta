@@ -3,6 +3,7 @@ import { Request, Response } from 'express';
 import asyncHandler from '../utils/asyncHandler.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
+import { assertNameFree, findArchived, parseName } from '../utils/names.js';
 import { getDaySettings } from '../utils/userDay.js';
 import { withUserLock } from '../utils/userLock.js';
 import { dayWindow, logicalDate } from '../notifications/time.js';
@@ -50,11 +51,12 @@ const getAllSubject = asyncHandler(async (req: Request, res: Response) => {
 });
 
 const createSubject = asyncHandler(async (req: Request, res: Response) => {
-  const { name, goalWorkSecs, color, habits } = req.body;
+  const { goalWorkSecs, color, habits } = req.body;
+  const name = parseName(req.body.name);
   const userId = req.user?.id;
 
-  if (!name || !userId) {
-    throw new ApiError(400, 'Name is required');
+  if (!userId) {
+    throw new ApiError(401, 'Unauthorized');
   }
 
   const ownedHabitIds = Array.isArray(habits)
@@ -62,13 +64,10 @@ const createSubject = asyncHandler(async (req: Request, res: Response) => {
     : [];
 
   // Check for an existing soft-deleted subject with the exact name (case-insensitive)
-  const existingArchived = await prisma.subject.findFirst({
-    where: {
-      userId: Number(userId),
-      name: { equals: name.trim(), mode: 'insensitive' },
-      deleted: true,
-    },
-  });
+  const existingArchived = findArchived(
+    await prisma.subject.findMany({ where: { userId: Number(userId), deleted: true } }),
+    name,
+  );
 
   if (existingArchived) {
     const restored = await prisma.subject.update({
@@ -96,9 +95,14 @@ const createSubject = asyncHandler(async (req: Request, res: Response) => {
       .json(new ApiResponse(200, { ...restored, restored: true }, 'Subject restored successfully'));
   }
 
+  assertNameFree(
+    await prisma.subject.findUnique({ where: { userId_name: { userId: Number(userId), name } } }),
+    'subject',
+  );
+
   const subject = await prisma.subject.create({
     data: {
-      name: name.trim(),
+      name,
       userId: Number(userId),
       goalWorkSecs: goalWorkSecs !== undefined ? Number(goalWorkSecs) : 0,
       ...(color !== undefined && { color }),
@@ -118,7 +122,8 @@ const createSubject = asyncHandler(async (req: Request, res: Response) => {
 });
 
 const updateSubject = asyncHandler(async (req: Request, res: Response) => {
-  const { name, goalWorkSecs, color, habits } = req.body;
+  const { goalWorkSecs, color, habits } = req.body;
+  const name = req.body.name === undefined ? undefined : parseName(req.body.name);
   const { id } = req.params;
   const idNum = Number(id);
   const userId = req.user?.id;
@@ -134,6 +139,14 @@ const updateSubject = asyncHandler(async (req: Request, res: Response) => {
 
   if (!existingSubject) {
     throw new ApiError(404, 'Subject not found');
+  }
+
+  if (name !== undefined) {
+    assertNameFree(
+      await prisma.subject.findUnique({ where: { userId_name: { userId: Number(userId), name } } }),
+      'subject',
+      idNum,
+    );
   }
 
   const subject = await prisma.subject.update({
