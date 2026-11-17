@@ -4,6 +4,7 @@ import asyncHandler from '../utils/asyncHandler.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { ApiError } from '../utils/ApiError.js';
 import { assertNameFree, findArchived, parseName } from '../utils/names.js';
+import { withUserLock } from '../utils/userLock.js';
 import { startOfDay, endOfDay, setHours as setDateHours } from 'date-fns';
 import { isValidHHMM } from '../notifications/time.js';
 
@@ -462,23 +463,19 @@ const toggleHabitCompletion = asyncHandler(async (req: Request, res: Response) =
     endBoundary = new Date(to as string);
   }
 
-  const existingLog = await prisma.habitTimeLog.findFirst({
-    where: {
-      habitId: habitIdNum,
-      startedAt: { gte: startBoundary, lte: endBoundary },
-      deleted: false,
-    },
-  });
-
-  if (existingLog) {
-    await prisma.habitTimeLog.update({
-      where: { id: existingLog.id },
+  const completed = await withUserLock(habit.userId, async (tx) => {
+    // Untick every log of the day: a day can hold several (auto-completed and ticked by hand),
+    // and leaving one behind would keep the habit shown as done
+    const unticked = await tx.habitTimeLog.updateMany({
+      where: {
+        habitId: habitIdNum,
+        startedAt: { gte: startBoundary, lte: endBoundary },
+        deleted: false,
+      },
       data: { deleted: true },
     });
-    return res
-      .status(200)
-      .json(new ApiResponse(200, { completed: false }, 'Habit uncompleted for today'));
-  } else {
+    if (unticked.count > 0) return false;
+
     // If retroactively logging for a past day, place the log in the middle of that day.
     // Prefer the client's day window: the server's timezone may differ from the user's, and a
     // server-local noon can fall outside [from, to], making the completion invisible.
@@ -492,7 +489,7 @@ const toggleHabitCompletion = asyncHandler(async (req: Request, res: Response) =
           : setDateHours(startOfDay(new Date(date as string)), 12);
     }
 
-    await prisma.habitTimeLog.create({
+    await tx.habitTimeLog.create({
       data: {
         habitId: habitIdNum,
         startedAt: logTime,
@@ -500,10 +497,18 @@ const toggleHabitCompletion = asyncHandler(async (req: Request, res: Response) =
         isBadDayPlan: isBadDayPlan || false,
       },
     });
-    return res
-      .status(200)
-      .json(new ApiResponse(200, { completed: true }, 'Habit completed for today'));
-  }
+    return true;
+  });
+
+  return res
+    .status(200)
+    .json(
+      new ApiResponse(
+        200,
+        { completed },
+        completed ? 'Habit completed for today' : 'Habit uncompleted for today',
+      ),
+    );
 });
 
 const deleteHabit = asyncHandler(async (req: Request, res: Response) => {
