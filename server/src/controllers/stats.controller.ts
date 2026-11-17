@@ -166,7 +166,13 @@ const computeDashboardStats = async (
   const habitsCompletedByDate: Record<string, Set<number>> = {};
   for (const date of days) habitsCompletedByDate[date] = new Set();
 
+  // When each habit began: its creation, or an earlier completion filled in for a past day
+  const trackedSince = new Map(userHabits.map((h) => [h.id, h.createdAt]));
+
   recentHabitLogs.forEach((log) => {
+    if (log.startedAt < trackedSince.get(log.habitId)!) {
+      trackedSince.set(log.habitId, log.startedAt);
+    }
     const dateStr = dayOf(log.startedAt);
     if (habitsCompletedByDate[dateStr] === undefined) {
       habitsCompletedByDate[dateStr] = new Set();
@@ -175,12 +181,14 @@ const computeDashboardStats = async (
   });
 
   // A day's rate is out of the habits that were being tracked that day: archived habits only
-  // count for days before they were archived, and any habit completed that day always counts.
+  // count for days before they were archived, new ones don't count for days before they existed,
+  // and any habit completed that day always counts.
   const completionRate = (date: string, completed: Set<number>) => {
-    const dayStart = dayWindow(date, timezone, startOfDay).from;
+    const { from: dayStart, to: dayEnd } = dayWindow(date, timezone, startOfDay);
     const tracked = new Set(completed);
     for (const h of userHabits) {
-      if (!h.deleted || (h.deletedAt && h.deletedAt >= dayStart)) tracked.add(h.id);
+      const archivedBefore = h.deleted && !(h.deletedAt && h.deletedAt >= dayStart);
+      if (!archivedBefore && trackedSince.get(h.id)! < dayEnd) tracked.add(h.id);
     }
     return tracked.size > 0 ? Number(((completed.size / tracked.size) * 100).toFixed(0)) : 0;
   };
