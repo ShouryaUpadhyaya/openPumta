@@ -220,7 +220,7 @@ const getDeletedSubjects = asyncHandler(async (req: Request, res: Response) => {
     },
     include: {
       _count: {
-        select: { subjectLogs: true },
+        select: { subjectLogs: { where: { deleted: false } } },
       },
     },
     orderBy: {
