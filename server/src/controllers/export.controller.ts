@@ -34,7 +34,11 @@ const exportUserData = asyncHandler(async (req: Request, res: Response) => {
       spaces: {
         where: { deleted: false },
         orderBy: { order: 'asc' },
-        include: { textBoxes: { where: { deleted: false } } },
+        include: {
+          textBoxes: { where: { deleted: false } },
+          cards: { where: { deleted: false } },
+          pages: true, // a note's or card's pageId says which day/week/month it is from
+        },
       },
     },
   });
@@ -75,7 +79,7 @@ ${exportData.habits.map((h: any) => `- ${h.name} (Logs: ${h.log.length})`).join(
 ${exportData.todos.map((t: any) => `- ${t.title} (${t.status})`).join('\n')}
 
 -- Workspaces (${exportData.workspaces.length}) --
-${exportData.workspaces.map((w: any) => `- ${w.name} (Notes: ${w.textBoxes.length})`).join('\n')}
+${exportData.workspaces.map((w: any) => `- ${w.name} (Notes: ${w.textBoxes.length}, Cards: ${w.cards.length})`).join('\n')}
 
 -- Daily Ratings (${exportData.dailyRatings.length}) --
 ${exportData.dailyRatings.map((d: any) => `- [${d.date.toISOString().split('T')[0]}] Rating: ${d.rating}/5`).join('\n')}
