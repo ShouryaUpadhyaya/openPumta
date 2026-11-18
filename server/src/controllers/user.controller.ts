@@ -93,15 +93,19 @@ const savePushToken = asyncHandler(async (req: Request, res: Response) => {
   }
 
   const { expoPushToken } = req.body;
-  if (!expoPushToken) {
+  if (!expoPushToken || typeof expoPushToken !== 'string') {
     throw new ApiError(400, 'Expo push token is required');
   }
 
-  const updatedUser = await prisma.user.update({
-    where: { id: userId },
-    data: { expoPushToken },
-  });
-  await invalidate(userCacheKey(userId));
+  // A token identifies a device, and the device belongs to whoever is signed in on it now. Take
+  // it off the account used there before, or that account's reminders keep arriving as well.
+  const elsewhere = { expoPushToken, NOT: { id: userId } };
+  const previous = await prisma.user.findMany({ where: elsewhere, select: { id: true } });
+  const [, updatedUser] = await prisma.$transaction([
+    prisma.user.updateMany({ where: elsewhere, data: { expoPushToken: null } }),
+    prisma.user.update({ where: { id: userId }, data: { expoPushToken } }),
+  ]);
+  await invalidate(...[userId, ...previous.map((u) => u.id)].map(userCacheKey));
 
   return res
     .status(200)
