@@ -4,12 +4,8 @@ import asyncHandler from '../utils/asyncHandler.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { ApiError } from '../utils/ApiError.js';
 import { cached, getVersion, statsVersionKey } from '../utils/cache.js';
-
-const pad = (n: number) => String(n).padStart(2, '0');
-function getLocalIsoDate(date: Date | string | number = new Date()): string {
-  const d = new Date(date);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
+import { getDaySettings } from '../utils/userDay.js';
+import { addDays, dayWindow, logicalDate } from '../notifications/time.js';
 
 const getDailyTimeline = asyncHandler(async (req: Request, res: Response) => {
   const userId = req.user?.id;
@@ -101,38 +97,36 @@ const getDailyTimeline = asyncHandler(async (req: Request, res: Response) => {
     .json(new ApiResponse(200, timeline, 'Daily timeline fetched successfully'));
 });
 
-const computeDashboardStats = async (userIdNum: number, from?: string) => {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-
-  if (from) {
-    const fromDate = new Date(from as string);
-    today.setTime(fromDate.getTime());
-  }
-
-  const twentyOneDaysAgo = new Date(today);
-  twentyOneDaysAgo.setDate(today.getDate() - 21);
+/**
+ * Stats for the 21 logical days ending on `today`. Days are the user's (timezone and start of
+ * day), not the server's: production runs in UTC, 5.5 hours behind India.
+ */
+const computeDashboardStats = async (
+  userIdNum: number,
+  today: string,
+  timezone: string,
+  startOfDay: string,
+) => {
+  const dayOf = (at: Date) => logicalDate(at, timezone, startOfDay);
+  const days = Array.from({ length: 21 }, (_, i) => addDays(today, -i));
+  const windowStart = dayWindow(days[20], timezone, startOfDay).from;
 
   // 1. Focus Time (Subject Logs)
   const recentSubjectLogs = await prisma.subjectLog.findMany({
     where: {
       subject: { userId: userIdNum },
-      startedAt: { gte: twentyOneDaysAgo },
+      startedAt: { gte: windowStart },
       deleted: false,
       endedAt: { not: null },
     },
   });
 
   const focusTimeByDate: Record<string, number> = {};
-  for (let i = 0; i < 21; i++) {
-    const d = new Date(today);
-    d.setDate(today.getDate() - i);
-    focusTimeByDate[getLocalIsoDate(d)] = 0;
-  }
+  for (const date of days) focusTimeByDate[date] = 0;
 
   recentSubjectLogs.forEach((log: any) => {
     if (!log.endedAt) return;
-    const dateStr = getLocalIsoDate(log.startedAt);
+    const dateStr = dayOf(log.startedAt);
     if (focusTimeByDate[dateStr] === undefined) {
       focusTimeByDate[dateStr] = 0;
     }
@@ -149,7 +143,7 @@ const computeDashboardStats = async (userIdNum: number, from?: string) => {
     }))
     .sort((a, b) => a.date.localeCompare(b.date));
 
-  const todayFocus = focusTimeByDate[getLocalIsoDate(today)] || 0;
+  const todayFocus = focusTimeByDate[today] || 0;
   const weeklyFocusAverage =
     focusTimeArray.slice(-7).reduce((acc, curr) => acc + curr.focusTimeSecs, 0) / 7;
 
@@ -164,21 +158,16 @@ const computeDashboardStats = async (userIdNum: number, from?: string) => {
   const recentHabitLogs = await prisma.habitTimeLog.findMany({
     where: {
       habitId: { in: habitIds },
-      startedAt: { gte: twentyOneDaysAgo },
+      startedAt: { gte: windowStart },
       deleted: false,
     },
   });
 
   const habitsCompletedByDate: Record<string, Set<number>> = {};
-
-  for (let i = 0; i < 21; i++) {
-    const d = new Date(today);
-    d.setDate(today.getDate() - i);
-    habitsCompletedByDate[getLocalIsoDate(d)] = new Set();
-  }
+  for (const date of days) habitsCompletedByDate[date] = new Set();
 
   recentHabitLogs.forEach((log) => {
-    const dateStr = getLocalIsoDate(log.startedAt);
+    const dateStr = dayOf(log.startedAt);
     if (habitsCompletedByDate[dateStr] === undefined) {
       habitsCompletedByDate[dateStr] = new Set();
     }
@@ -188,7 +177,7 @@ const computeDashboardStats = async (userIdNum: number, from?: string) => {
   // A day's rate is out of the habits that were being tracked that day: archived habits only
   // count for days before they were archived, and any habit completed that day always counts.
   const completionRate = (date: string, completed: Set<number>) => {
-    const dayStart = new Date(`${date}T00:00:00`);
+    const dayStart = dayWindow(date, timezone, startOfDay).from;
     const tracked = new Set(completed);
     for (const h of userHabits) {
       if (!h.deleted || (h.deletedAt && h.deletedAt >= dayStart)) tracked.add(h.id);
@@ -212,11 +201,7 @@ const computeDashboardStats = async (userIdNum: number, from?: string) => {
     })
     .sort((a, b) => a.date.localeCompare(b.date));
 
-  const todayDateStr = getLocalIsoDate(today);
-  const todayHabitRate = completionRate(
-    todayDateStr,
-    habitsCompletedByDate[todayDateStr] ?? new Set(),
-  );
+  const todayHabitRate = completionRate(today, habitsCompletedByDate[today]);
 
   return {
     focusTimeArray,
@@ -237,14 +222,20 @@ const getDashboardStats = asyncHandler(async (req: Request, res: Response) => {
     throw new ApiError(401, 'Unauthorized');
   }
 
-  const from = typeof req.query.from === 'string' ? req.query.from : undefined;
   const userIdNum = Number(userId);
+  const at = typeof req.query.from === 'string' ? new Date(req.query.from) : new Date();
+  if (Number.isNaN(at.getTime())) throw new ApiError(400, 'from must be a valid date');
 
-  // The version in the key is bumped by invalidateStatsOnWrite on any mutation, and the
-  // day is in the key because "today" moves when no `from` is given.
+  const { timezone, startOfDay } = await getDaySettings(userIdNum);
+  const today = logicalDate(at, timezone, startOfDay);
+
+  // The version in the key is bumped by invalidateStatsOnWrite on any mutation. The rest is
+  // what the numbers depend on besides the data: the day, and the settings that define it.
   const version = await getVersion(statsVersionKey(userIdNum));
-  const key = `stats:dashboard:${userIdNum}:v${version}:${from ?? getLocalIsoDate()}`;
-  const stats = await cached(key, 600, () => computeDashboardStats(userIdNum, from));
+  const key = `stats:dashboard:${userIdNum}:v${version}:${today}:${timezone}:${startOfDay}`;
+  const stats = await cached(key, 600, () =>
+    computeDashboardStats(userIdNum, today, timezone, startOfDay),
+  );
 
   return res.status(200).json(new ApiResponse(200, stats, 'Dashboard stats fetched successfully'));
 });
