@@ -63,3 +63,31 @@ describe("dashboard stats follow the user's day", () => {
     expect(data.habitCompletionRateByDate.at(-1)).toMatchObject({ date: today, rate: 100 });
   });
 });
+
+describe('habit completion rate', () => {
+  const rateOn = (data: any, date: string) =>
+    data.habitCompletionRateByDate.find((d: any) => d.date === date).rate;
+  const addHabit = (name: string, createdAt: Date) =>
+    prisma.habit.create({ data: { userId, name, createdAt } });
+
+  it("doesn't lower past days when a new habit is added", async () => {
+    const read = await addHabit('Read', at('08:00', '2026-03-01'));
+    await tick(read.id, at('08:00', '2026-03-05'));
+    await addHabit('Run', at('09:00'));
+
+    const data = await stats();
+    expect(rateOn(data, '2026-03-05')).toBe(100);
+    expect(rateOn(data, today)).toBe(0);
+  });
+
+  it('counts a habit from its first completion when that was back-filled', async () => {
+    const read = await addHabit('Read', at('08:00', '2026-03-01'));
+    const run = await addHabit('Run', at('09:00'));
+    await tick(run.id, at('08:00', '2026-03-04'));
+    await tick(read.id, at('08:00', '2026-03-05'));
+
+    const data = await stats();
+    expect(rateOn(data, '2026-03-04')).toBe(50);
+    expect(rateOn(data, '2026-03-05')).toBe(50);
+  });
+});
