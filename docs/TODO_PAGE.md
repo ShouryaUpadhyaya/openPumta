@@ -21,9 +21,9 @@ _Legacy models (`Column` and `Block`) were completely migrated and removed._
 
 The backend uses Express and Prisma to handle CRUD operations.
 
-- **`GET /api/spaces`**: Fetches all spaces for the authenticated user, automatically including their nested `textBoxes`.
+- **`GET /api/spaces`**: Fetches all spaces for the authenticated user (settings only, not their contents).
 - **`POST /api/spaces`**: Creates a new space.
-- **`GET /api/spaces/:spaceId/textboxes`**: Fetches text boxes specifically for a space.
+- **`GET /api/spaces/:spaceId/textboxes`**: Fetches a space's text boxes, for one page with `?pageId=`.
 - **`POST /api/spaces/:spaceId/textboxes`**: Spawns a new text box. Automatically assigns a default `layout` if none is provided.
 - **`PATCH /api/spaces/:spaceId/textboxes/:id/layout`**: Updates the `x`, `y`, `width`, `height` coordinates when the user drags or resizes a box.
 - **`PATCH /api/spaces/:spaceId/textboxes/:id/content`**: Updates the rich-text JSON content when the user types in the editor.
@@ -95,7 +95,37 @@ The rich-text core.
 
 ---
 
-## 5. Smart Layout & Auto-Arrangement
+## 5. Pages: daily, weekly and monthly workspaces
+
+A space with `refresh` set to `DAILY`, `WEEKLY` or `MONTHLY` keeps one **`SpacePage`** per period, the way habits and reviews keep one entry per day.
+
+- **Which page is current** is worked out on the server from the user's `timezone` and `startOfDay` (`server/src/workspace/period.ts`). With a 05:00 start, 02:00 on Monday still belongs to last week. Weeks start on Monday.
+- **Pages are created on first use** by `GET /api/spaces/:id/pages`, under a row lock, so two tabs can't create one twice and skipped days leave nothing behind.
+- **`pageId` on `TextBox` and `KanbanCard`** says which page an item is on; `null` means the space doesn't refresh.
+- **What a new page contains** (`newPageStart`): `TEMPLATE` copies `Space.template` (saved with "Save as template", checklists unticked), `CARRY_OVER` copies the last page's notes and its unfinished cards.
+- **Changing the interval** keeps what is on screen: the current page is turned into the current page of the new interval. Earlier pages stay in the list, also after turning refreshing off.
+- On the client, `useSpacePages` picks the page to show and refetches when the period ends (`nextRefreshAt`). `viewedPageId` in `useWorkspaceStore` is set only while an earlier page is open.
+
+## 6. Kanban view
+
+`Space.view` switches between `NOTES` and `KANBAN`; the content of the other view is kept.
+
+- Columns are JSON on the space (`kanbanColumns`, `null` = To do / In progress / Done). **Cards in the last column count as done**: they are struck through and don't carry over.
+- Deleting a column moves its cards to the first remaining one, on every page.
+- `KanbanBoard` uses `@dnd-kit` with mouse, touch (hold 200 ms) and keyboard sensors. A drop sends the target column's full card order to `PATCH /cards/:id/move`.
+
+| Method & path                                    | Purpose                                                       |
+| ------------------------------------------------ | ------------------------------------------------------------- |
+| `GET /api/spaces/:id/pages`                      | Pages, the current one (created if needed), next refresh time |
+| `PUT /api/spaces/:id/template`                   | Save a page as the template: `{ pageId }`                     |
+| `PUT /api/spaces/:id/columns`                    | Replace the board's columns: `{ columns: [{ id, name }] }`    |
+| `GET` / `POST /api/spaces/:id/cards`             | List (`?pageId=`) / create `{ title, columnId, pageId }`      |
+| `PATCH` / `DELETE /api/spaces/:id/cards/:cardId` | Edit title and description / delete                           |
+| `PATCH /api/spaces/:id/cards/:cardId/move`       | `{ columnId, cardIds }`: the column's order after the move    |
+
+---
+
+## 7. Smart Layout & Auto-Arrangement
 
 The workspace utilizes an advanced algorithmic layout system located in `lib/smartLayout.ts`.
 
@@ -110,7 +140,7 @@ When a user spawns a new text box or hits the "Auto-arrange" FAB, the system rec
 
 ---
 
-## 6. Key Libraries Used
+## 8. Key Libraries Used
 
 | Library                                | Purpose                                                            |
 | -------------------------------------- | ------------------------------------------------------------------ |

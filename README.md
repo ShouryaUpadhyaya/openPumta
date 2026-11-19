@@ -105,6 +105,8 @@ A Notion-like canvas for your personal productivity systems.
 
 - **Rich Text Blocks:** Use todos, headings, paragraphs, and dividers.
 - **Build Your Systems:** Create custom pages like a "Daily Planner" with a section for today's todos and another for the week's priorities.
+- **Daily, Weekly and Monthly Pages:** Let a workspace start a fresh page every day, week or month, from a template or from where you left off, and look back through the earlier ones.
+- **Kanban Board:** Switch any workspace to a board with your own columns. Unfinished cards follow you to the next page.
 - **Notion Compatibility:** Copy and paste your existing Notion templates directly into openPumta—they work seamlessly! No need to rebuild your systems. Pre-made templates are also available out-of-the-box.
 
 <div align="center">
