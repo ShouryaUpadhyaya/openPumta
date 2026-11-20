@@ -30,6 +30,8 @@ function DebouncedInput({
 
 type CustomQuestion = { id: string; question: string; answer: string };
 type ReviewContent = { journal?: string; customQuestions?: CustomQuestion[] };
+/** What is on screen, together with the day it belongs to. */
+type Draft = { date: string; rating: number; journal: string; customQuestions: CustomQuestion[] };
 
 const createQuestion = (): CustomQuestion => ({
   id: Math.random().toString(),
@@ -63,53 +65,57 @@ export default function DailyReviewPanel({
   const selectedDateStr = getLocalIsoDate(date);
   const isToday = selectedDateStr === getLocalIsoDate(new Date());
 
-  const { data, isLoading, isFetching } = useDailyRatingByDate(selectedDateStr);
+  const { data, isFetching, isError, refetch } = useDailyRatingByDate(selectedDateStr);
   const saveReview = useSaveReview();
   const updateTemplate = useUpdateReviewTemplate();
 
-  const [rating, setRating] = useState<number>(0);
   const [isHovering, setIsHovering] = useState<number>(0);
-
-  const [journal, setJournal] = useState('');
-  const [customQuestions, setCustomQuestions] = useState<CustomQuestion[]>([]);
-
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const draftRef = useRef<Draft | null>(null);
   const [isTemplateEdited, setIsTemplateEdited] = useState(false);
 
-  const lastInitializedDate = useRef<string | null>(null);
-
+  // Fill the form once per day, from fresh data: a cached copy may be older than the server's
   useEffect(() => {
-    if (data && !isFetching && lastInitializedDate.current !== selectedDateStr) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setRating(data.rating?.rating || 0);
+    if (!data || isFetching || draftRef.current?.date === selectedDateStr) return;
 
-      const content = data.rating?.content || data.template;
-      if (content && Array.isArray(content)) {
-        // Legacy BlockNote format
-        setJournal('Legacy review format detected. This review was written in the old editor.');
-        setCustomQuestions([]);
-      } else if (content) {
-        setJournal((content as ReviewContent).journal || '');
-        setCustomQuestions((content as ReviewContent).customQuestions || []);
-      } else {
-        setJournal('');
-        setCustomQuestions([]);
-      }
-
-      lastInitializedDate.current = selectedDateStr;
+    const content = data.rating?.content || data.template;
+    const next: Draft = {
+      date: selectedDateStr,
+      rating: data.rating?.rating || 0,
+      journal: '',
+      customQuestions: [],
+    };
+    if (content && Array.isArray(content)) {
+      // Legacy BlockNote format
+      next.journal = 'Legacy review format detected. This review was written in the old editor.';
+    } else if (content) {
+      next.journal = (content as ReviewContent).journal || '';
+      next.customQuestions = (content as ReviewContent).customQuestions || [];
     }
+
+    draftRef.current = next;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setDraft(next);
+    setIsTemplateEdited(false);
   }, [data, isFetching, selectedDateStr]);
 
-  const handleRatingChange = (newRating: number) => {
-    setRating(newRating);
-    saveData(newRating, journal, customQuestions);
-  };
+  // Until this day is loaded the draft still holds the previous day, so don't show it
+  const isReady = draft?.date === selectedDateStr;
+  const rating = draft?.rating ?? 0;
+  const journal = draft?.journal ?? '';
+  const customQuestions = draft?.customQuestions ?? [];
 
   // The text fields already wait for a pause in typing, so every change is saved right away
-  const saveData = (r: number, j: string, cq: CustomQuestion[]) => {
+  const updateDraft = (change: (current: Draft) => Partial<Draft>) => {
+    const current = draftRef.current;
+    if (!current || current.date !== selectedDateStr) return;
+    const next = { ...current, ...change(current) };
+    draftRef.current = next;
+    setDraft(next);
     saveReview({
-      rating: r === 0 ? undefined : r,
-      date: selectedDateStr,
-      content: { journal: j, customQuestions: cq },
+      rating: next.rating === 0 ? undefined : next.rating,
+      date: next.date,
+      content: { journal: next.journal, customQuestions: next.customQuestions },
     });
   };
 
@@ -132,26 +138,20 @@ export default function DailyReviewPanel({
   };
 
   const addQuestion = () => {
-    const updated = [...customQuestions, createQuestion()];
-    setCustomQuestions(updated);
     setIsTemplateEdited(true);
-    saveData(rating, journal, updated);
+    updateDraft((d) => ({ customQuestions: [...d.customQuestions, createQuestion()] }));
   };
 
   const updateQuestion = (id: string, field: 'question' | 'answer', value: string) => {
-    const updated = customQuestions.map((q) => (q.id === id ? { ...q, [field]: value } : q));
-    setCustomQuestions(updated);
-    if (field === 'question') {
-      setIsTemplateEdited(true);
-    }
-    saveData(rating, journal, updated);
+    if (field === 'question') setIsTemplateEdited(true);
+    updateDraft((d) => ({
+      customQuestions: d.customQuestions.map((q) => (q.id === id ? { ...q, [field]: value } : q)),
+    }));
   };
 
   const removeQuestion = (id: string) => {
-    const updated = customQuestions.filter((q) => q.id !== id);
-    setCustomQuestions(updated);
     setIsTemplateEdited(true);
-    saveData(rating, journal, updated);
+    updateDraft((d) => ({ customQuestions: d.customQuestions.filter((q) => q.id !== id) }));
   };
 
   return (
@@ -200,7 +200,14 @@ export default function DailyReviewPanel({
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 md:p-8 flex flex-col gap-8 md:gap-10 relative">
-        {isLoading ? (
+        {!isReady && isError && !isFetching ? (
+          <div className="flex flex-col items-center justify-center gap-3 h-full text-sm text-muted-foreground">
+            Could not load this review.
+            <Button variant="outline" size="sm" onClick={() => refetch()}>
+              Try again
+            </Button>
+          </div>
+        ) : !isReady ? (
           <div className="flex items-center justify-center h-full">
             <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
           </div>
@@ -218,7 +225,7 @@ export default function DailyReviewPanel({
                     type="button"
                     className="transition-transform hover:scale-110 focus:outline-none"
                     onMouseEnter={() => setIsHovering(star)}
-                    onClick={() => handleRatingChange(star)}
+                    onClick={() => updateDraft(() => ({ rating: star }))}
                     aria-label={`Rate ${star} out of 5`}
                   >
                     <Star
@@ -242,10 +249,7 @@ export default function DailyReviewPanel({
                 placeholder="How was your day?"
                 className="min-h-[120px] resize-none rounded-2xl bg-muted/20 border-border text-base p-4"
                 initialValue={journal}
-                onChange={(newVal) => {
-                  setJournal(newVal);
-                  saveData(rating, newVal, customQuestions);
-                }}
+                onChange={(newVal) => updateDraft(() => ({ journal: newVal }))}
               />
             </div>
 
