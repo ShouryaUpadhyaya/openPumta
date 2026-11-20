@@ -4,6 +4,7 @@ import { currentPeriodStart, periodEnd, periodStartOf } from '../workspace/perio
 import {
   changeRefresh,
   ensureCurrentPage,
+  pageIdFor,
   saveTemplate,
   toDateString,
 } from '../workspace/pages.js';
@@ -171,5 +172,13 @@ describe('workspace pages', () => {
     await prisma.textBox.updateMany({ where: { pageId: page!.id }, data: { deleted: true } });
     await ensureCurrentPage(spaceId, IST, fri);
     expect(await boxesOn(page!.id)).toHaveLength(0);
+  });
+
+  it('gives the current page to a device that does not know the workspace refreshes', async () => {
+    const space = () => prisma.space.findUniqueOrThrow({ where: { id: spaceId } });
+    expect(await pageIdFor(await space(), undefined)).toBeNull();
+    await changeRefresh(spaceId, 'DAILY', IST);
+    const page = await ensureCurrentPage(spaceId, IST);
+    expect(await pageIdFor(await space(), undefined)).toBe(page!.id);
   });
 });

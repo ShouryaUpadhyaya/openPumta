@@ -3,7 +3,7 @@ import { prisma } from '../../prisma/prismaClient.js';
 import asyncHandler from '../utils/asyncHandler.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { ApiError } from '../utils/ApiError.js';
-import { clockFor, ensureCurrentPage, resolvePageId } from '../workspace/pages.js';
+import { clockFor, ensureCurrentPage, pageIdFor } from '../workspace/pages.js';
 
 // Ensure the text box exists, is live, and sits in one of the user's spaces
 const assertOwnedTextBox = async (id: number, spaceId: number, userId: number) => {
@@ -24,8 +24,7 @@ const getTextBoxes = asyncHandler(async (req: Request, res: Response) => {
 
   if (!space) throw new ApiError(404, 'Space not found');
 
-  // Without ?pageId these are the boxes of a workspace that doesn't refresh
-  const pageId = await resolvePageId(space.id, req.query.pageId);
+  const pageId = await pageIdFor(space, req.query.pageId);
   const textBoxes = await prisma.textBox.findMany({
     where: { spaceId: space.id, pageId, deleted: false },
     orderBy: { id: 'asc' },
@@ -54,7 +53,7 @@ const createTextBox = asyncHandler(async (req: Request, res: Response) => {
   const newTextBox = await prisma.textBox.create({
     data: {
       spaceId: space.id,
-      pageId: await resolvePageId(space.id, req.body.pageId),
+      pageId: await pageIdFor(space, req.body.pageId),
       layout: layout || defaultLayout,
       content: content || [],
     },

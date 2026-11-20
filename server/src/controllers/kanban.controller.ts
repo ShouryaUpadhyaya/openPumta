@@ -4,7 +4,7 @@ import asyncHandler from '../utils/asyncHandler.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { ApiError } from '../utils/ApiError.js';
 import { columnsOf } from '../workspace/columns.js';
-import { resolvePageId } from '../workspace/pages.js';
+import { pageIdFor } from '../workspace/pages.js';
 
 const findOwnedSpace = async (req: Request) => {
   const id = Number(req.params.spaceId);
@@ -45,7 +45,7 @@ const assertColumn = (space: { kanbanColumns: unknown }, columnId: unknown): str
 
 const getCards = asyncHandler(async (req: Request, res: Response) => {
   const space = await findOwnedSpace(req);
-  const pageId = await resolvePageId(space.id, req.query.pageId);
+  const pageId = await pageIdFor(space, req.query.pageId);
   const cards = await prisma.kanbanCard.findMany({
     where: { spaceId: space.id, pageId, deleted: false },
     orderBy: [{ order: 'asc' }, { id: 'asc' }],
@@ -58,7 +58,7 @@ const createCard = asyncHandler(async (req: Request, res: Response) => {
   const { title, description = '', columnId } = req.body ?? {};
   const data = {
     spaceId: space.id,
-    pageId: await resolvePageId(space.id, req.body?.pageId),
+    pageId: await pageIdFor(space, req.body?.pageId),
     columnId: assertColumn(space, columnId),
     title: parseTitle(title),
     description: parseDescription(description),

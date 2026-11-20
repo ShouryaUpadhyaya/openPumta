@@ -9,7 +9,7 @@ import {
   changeRefresh,
   clockFor,
   ensureCurrentPage,
-  resolvePageId,
+  pageIdFor,
   saveTemplate,
   toDateString,
 } from '../workspace/pages.js';
@@ -177,7 +177,7 @@ const getPages = asyncHandler(async (req: Request, res: Response) => {
 
 const saveSpaceTemplate = asyncHandler(async (req: Request, res: Response) => {
   const space = await findOwnedSpace(req);
-  await saveTemplate(space.id, await resolvePageId(space.id, req.body?.pageId));
+  await saveTemplate(space.id, await pageIdFor(space, req.body?.pageId));
   return res.status(200).json(new ApiResponse(200, null, 'Template saved'));
 });
 

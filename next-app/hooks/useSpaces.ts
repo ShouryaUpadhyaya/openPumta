@@ -19,6 +19,8 @@ export const useSpaces = () => {
       const { data } = await api.get('/spaces');
       return data.data;
     },
+    // Settings such as the refresh interval may have changed on another device
+    staleTime: 0,
   });
 };
 
