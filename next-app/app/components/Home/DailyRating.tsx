@@ -2,11 +2,7 @@
 
 import React, { useState } from 'react';
 import { Card } from '@/components/ui/card';
-import {
-  useDailyRatingStats,
-  useSubmitDailyRating,
-  useDailyRatingByDate,
-} from '@/hooks/useRatings';
+import { useDailyRatingStats, useSaveReview, useDailyRatingByDate } from '@/hooks/useRatings';
 import Loading from './review/Loading';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import FullScreenReview from './review/FullScreenReview';
@@ -17,7 +13,7 @@ import { DailyRatingHistory } from './DailyRating/DailyRatingHistory';
 
 export default function DailyRating() {
   const { data: stats, isLoading } = useDailyRatingStats();
-  const submitRating = useSubmitDailyRating();
+  const saveReview = useSaveReview();
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const selectedDateStr = getLocalIsoDate(selectedDate);
   const isToday = selectedDateStr === getLocalIsoDate(new Date());
@@ -42,32 +38,17 @@ export default function DailyRating() {
     initialJournal = 'Legacy review format. Open fullscreen to view.';
   }
 
-  const handleJournalChange = (newJournal: string) => {
-    const newContent = { journal: newJournal, customQuestions: [] };
-    if (dailyData?.rating?.content && !Array.isArray(dailyData.rating.content)) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      newContent.customQuestions = (dailyData.rating.content as any).customQuestions || [];
-    }
-
-    submitRating.mutate({
-      rating: currentRating === 0 ? undefined : currentRating,
+  // Only the edited field is sent; the server keeps the other one as it is
+  const handleJournalChange = (journal: string) => {
+    const current = content && !Array.isArray(content) ? content : {};
+    saveReview({
       date: selectedDateStr,
-      content: newContent,
+      content: { customQuestions: [], ...current, journal },
     });
   };
 
-  const handleRatingChange = (newRating: number) => {
-    const newContent = { journal: initialJournal, customQuestions: [] };
-    if (dailyData?.rating?.content && !Array.isArray(dailyData.rating.content)) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      newContent.customQuestions = (dailyData.rating.content as any).customQuestions || [];
-    }
-
-    submitRating.mutate({
-      rating: newRating,
-      date: selectedDateStr,
-      content: newContent,
-    });
+  const handleRatingChange = (rating: number) => {
+    saveReview({ rating, date: selectedDateStr });
   };
 
   return (
@@ -95,6 +76,7 @@ export default function DailyRating() {
 
           <DailyRatingToday
             stats={stats}
+            selectedDateStr={selectedDateStr}
             initialJournal={initialJournal}
             currentRating={currentRating}
             handleRatingChange={handleRatingChange}

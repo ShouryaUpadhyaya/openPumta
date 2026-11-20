@@ -6,6 +6,7 @@ import { DebouncedTextarea } from './DebouncedTextarea';
 
 export interface DailyRatingTodayProps {
   stats: DailyRatingStatsResponse | undefined;
+  selectedDateStr: string;
   initialJournal: string;
   currentRating: number;
   handleRatingChange: (rating: number) => void;
@@ -14,6 +15,7 @@ export interface DailyRatingTodayProps {
 
 export function DailyRatingToday({
   stats,
+  selectedDateStr,
   initialJournal,
   currentRating,
   handleRatingChange,
@@ -50,6 +52,7 @@ export function DailyRatingToday({
 
         <div className="flex flex-col gap-1 w-full mt-2 flex-1">
           <DebouncedTextarea
+            key={selectedDateStr}
             initialValue={initialJournal}
             onChange={handleJournalChange}
             placeholder="Journal your day here..."
