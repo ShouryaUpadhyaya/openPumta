@@ -1,16 +1,12 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { ChevronLeft, ChevronRight, Star, Save, Trash2, GripVertical, Plus } from 'lucide-react';
 import { getLocalIsoDate } from '@/lib/utils';
-import {
-  useDailyRatingByDate,
-  useSubmitDailyRating,
-  useUpdateReviewTemplate,
-} from '@/hooks/useRatings';
+import { useDailyRatingByDate, useSaveReview, useUpdateReviewTemplate } from '@/hooks/useRatings';
+import { useDebouncedField } from '@/hooks/useDebouncedField';
 import { toast } from 'sonner';
-import debounce from 'lodash/debounce';
 import { Input } from '@/components/ui/input';
 import { DebouncedTextarea } from '../DailyRating/DebouncedTextarea';
 import Habits from '../Habits';
@@ -27,47 +23,19 @@ function DebouncedInput({
   placeholder?: string;
   className?: string;
 }) {
-  const [val, setVal] = useState(initialValue);
-  const [isFocused, setIsFocused] = useState(false);
+  const field = useDebouncedField(initialValue, onChange);
 
-  useEffect(() => {
-    if (!isFocused) {
-      setVal(initialValue);
-    }
-  }, [initialValue, isFocused]);
-
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const debouncedOnChange = useCallback(
-    debounce((newVal: string) => onChange(newVal), 1000),
-    [onChange],
-  );
-
-  useEffect(() => {
-    return () => {
-      debouncedOnChange.flush();
-    };
-  }, [debouncedOnChange]);
-
-  return (
-    <Input
-      placeholder={placeholder}
-      className={className}
-      value={val}
-      onFocus={() => setIsFocused(true)}
-      onBlur={() => {
-        setIsFocused(false);
-        debouncedOnChange.flush();
-      }}
-      onChange={(e) => {
-        setVal(e.target.value);
-        debouncedOnChange(e.target.value);
-      }}
-    />
-  );
+  return <Input placeholder={placeholder} className={className} {...field} />;
 }
 
 type CustomQuestion = { id: string; question: string; answer: string };
 type ReviewContent = { journal?: string; customQuestions?: CustomQuestion[] };
+
+const createQuestion = (): CustomQuestion => ({
+  id: Math.random().toString(),
+  question: 'New Question',
+  answer: '',
+});
 
 const shiftDays = (date: Date, days: number) => {
   const nd = new Date(date);
@@ -96,7 +64,7 @@ export default function DailyReviewPanel({
   const isToday = selectedDateStr === getLocalIsoDate(new Date());
 
   const { data, isLoading, isFetching } = useDailyRatingByDate(selectedDateStr);
-  const submitRating = useSubmitDailyRating();
+  const saveReview = useSaveReview();
   const updateTemplate = useUpdateReviewTemplate();
 
   const [rating, setRating] = useState<number>(0);
@@ -111,6 +79,7 @@ export default function DailyReviewPanel({
 
   useEffect(() => {
     if (data && !isFetching && lastInitializedDate.current !== selectedDateStr) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setRating(data.rating?.rating || 0);
 
       const content = data.rating?.content || data.template;
@@ -135,20 +104,13 @@ export default function DailyReviewPanel({
     saveData(newRating, journal, customQuestions);
   };
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const debouncedSaveContent = useCallback(
-    debounce((r: number, j: string, cq: CustomQuestion[]) => {
-      submitRating.mutate({
-        rating: r === 0 ? undefined : r,
-        date: selectedDateStr,
-        content: { journal: j, customQuestions: cq },
-      });
-    }, 1000),
-    [selectedDateStr, submitRating],
-  );
-
+  // The text fields already wait for a pause in typing, so every change is saved right away
   const saveData = (r: number, j: string, cq: CustomQuestion[]) => {
-    debouncedSaveContent(r, j, cq);
+    saveReview({
+      rating: r === 0 ? undefined : r,
+      date: selectedDateStr,
+      content: { journal: j, customQuestions: cq },
+    });
   };
 
   const handleSaveAsTemplate = () => {
@@ -170,8 +132,7 @@ export default function DailyReviewPanel({
   };
 
   const addQuestion = () => {
-    const newQ = { id: Math.random().toString(), question: 'New Question', answer: '' };
-    const updated = [...customQuestions, newQ];
+    const updated = [...customQuestions, createQuestion()];
     setCustomQuestions(updated);
     setIsTemplateEdited(true);
     saveData(rating, journal, updated);
