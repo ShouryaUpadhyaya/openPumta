@@ -16,6 +16,17 @@ export const seedDemoData = asyncHandler(async (req: Request, res: Response) => 
 
   const now = new Date();
 
+  // Names and review dates are unique per user, so step around whatever the user already has.
+  // Failing halfway would leave demo data behind without returning the ids to clean it up.
+  const names = { where: { userId: userIdNum }, select: { name: true } };
+  const takenSubjects = new Set((await prisma.subject.findMany(names)).map((s) => s.name));
+  const takenHabits = new Set((await prisma.habit.findMany(names)).map((h) => h.name));
+  const reviewed = await prisma.dailyRating.findMany({
+    where: { userId: userIdNum },
+    select: { date: true },
+  });
+  const takenDates = new Set(reviewed.map((r) => r.date.toISOString().slice(0, 10)));
+
   // 1. Subjects
   const subjectDefs = [
     { name: 'Data Structures and Algorithms', color: '#f97316', goalWorkSecs: 7200 },
@@ -26,6 +37,7 @@ export const seedDemoData = asyncHandler(async (req: Request, res: Response) => 
   ];
 
   for (const def of subjectDefs) {
+    if (takenSubjects.has(def.name)) continue;
     const s = await prisma.subject.create({
       data: { ...def, userId: userIdNum },
     });
@@ -73,6 +85,7 @@ export const seedDemoData = asyncHandler(async (req: Request, res: Response) => 
   ];
 
   for (const def of habitDefs) {
+    if (takenHabits.has(def.name)) continue;
     const h = await prisma.habit.create({
       data: { ...def, userId: userIdNum },
     });
@@ -182,15 +195,17 @@ export const seedDemoData = asyncHandler(async (req: Request, res: Response) => 
     const isWeekend = d.getDay() === 0 || d.getDay() === 6;
 
     // Daily Rating
-    const rating = await prisma.dailyRating.create({
-      data: {
-        userId: userIdNum,
-        rating: isWeekend ? 3 + Math.floor(Math.random() * 2) : 4 + Math.floor(Math.random() * 2),
-        description: 'Demo historical entry',
-        date: d,
-      },
-    });
-    generatedIds.ratings.push(rating.id);
+    if (!takenDates.has(d.toISOString().slice(0, 10))) {
+      const rating = await prisma.dailyRating.create({
+        data: {
+          userId: userIdNum,
+          rating: isWeekend ? 3 + Math.floor(Math.random() * 2) : 4 + Math.floor(Math.random() * 2),
+          description: 'Demo historical entry',
+          date: d,
+        },
+      });
+      generatedIds.ratings.push(rating.id);
+    }
 
     // Habits (varying completion)
     for (let h = 0; h < generatedIds.habits.length; h++) {
@@ -208,7 +223,7 @@ export const seedDemoData = asyncHandler(async (req: Request, res: Response) => 
     }
 
     // Subject logs
-    const activeSubjects = Math.floor(Math.random() * 3) + 1;
+    const activeSubjects = generatedIds.subjects.length > 0 ? Math.floor(Math.random() * 3) + 1 : 0;
     for (let s = 0; s < activeSubjects; s++) {
       const subId = generatedIds.subjects[s % generatedIds.subjects.length];
       const durationSecs = isWeekend
