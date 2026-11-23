@@ -28,9 +28,15 @@ import { startTelegramBot } from './notifications/telegramBot.js';
 
 let app = express();
 
-app.set('trust proxy', true);
+// Believe X-Forwarded-For only from our own nginx (loopback / Docker network); trusting everyone
+// let a client send a fake address and dodge the rate limits
+app.set('trust proxy', 'loopback, linklocal, uniquelocal');
 
 app.use(express.json({ limit: '10mb' }));
+app.use((req, _res, next) => {
+  req.body ??= {}; // Express 5 leaves it undefined when there is no body
+  next();
+});
 app.use(cookieParser());
 app.use(
   cors({
