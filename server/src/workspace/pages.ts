@@ -207,6 +207,16 @@ export async function saveTemplate(spaceId: number, pageId: number | null): Prom
   });
 }
 
+/**
+ * The page a client is working on. A client that names no page may not know yet that the
+ * workspace refreshes (changed on another device), so it gets the current page.
+ */
+export async function pageIdFor(space: Space, value: unknown): Promise<number | null> {
+  const pageId = await resolvePageId(space.id, value);
+  if (pageId !== null || space.refresh === 'NONE') return pageId;
+  return (await ensureCurrentPage(space.id, await clockFor(space.userId)))?.id ?? null;
+}
+
 /** Read an optional page id sent by the client and check it belongs to the workspace */
 export async function resolvePageId(spaceId: number, value: unknown): Promise<number | null> {
   if (value === undefined || value === null || value === '') return null;
