@@ -2,13 +2,16 @@ import React from 'react';
 import { Star } from 'lucide-react';
 import { TabsContent } from '@/components/ui/tabs';
 import { DailyRatingStatsResponse } from '@/hooks/useRatings';
+import { parseReviewContent } from '@/lib/reviewContent';
 import { cn, parseLocalIsoDate } from '@/lib/utils';
 
 type HistoryEntry = DailyRatingStatsResponse['history'][number];
 
 /** Whether a history entry has anything to show (a rating, a journal or a legacy note). */
 export const hasReviewContent = (e: HistoryEntry) =>
-  e.rating > 0 || (e.content && !Array.isArray(e.content)) || !!e.description;
+  e.rating > 0 ||
+  !!e.description ||
+  (Array.isArray(e.content) ? !!parseReviewContent(e.content).journal : !!e.content);
 
 export interface DailyRatingHistoryListProps {
   history: DailyRatingStatsResponse['history'] | undefined;
@@ -42,17 +45,12 @@ export function DailyRatingHistoryList({
         const dateStr = entry.date.slice(0, 10);
         const date = parseLocalIsoDate(dateStr);
 
-        let journalText = '';
-        if (entry.content && !Array.isArray(entry.content)) {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const c = entry.content as any;
-          journalText = c.journal || '';
-          if (!journalText && c.customQuestions && c.customQuestions.length > 0) {
-            journalText = c.customQuestions[0]?.answer || 'Custom Review Completed';
-          }
-        } else if (entry.description) {
-          journalText = entry.description;
+        const { journal, customQuestions } = parseReviewContent(entry.content);
+        let journalText = journal;
+        if (!journalText && customQuestions.length > 0) {
+          journalText = customQuestions[0]?.answer || 'Custom Review Completed';
         }
+        if (!journalText) journalText = entry.description || '';
 
         return (
           <div
