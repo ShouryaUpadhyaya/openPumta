@@ -13,10 +13,12 @@ const endSubjectLog = async (subjectId: number, endedAt: Date) => {
   const offset = useAuthStore.getState().user?.startOfDay || '00:00';
   await api.patch(`/subject/${subjectId}/endTimer`, {
     endedAt,
-    from: getStartOfDay(offset).toISOString(),
-    to: getEndOfDay(offset).toISOString(),
+    // The day the session ended on: a missed ending may only be noticed the next morning
+    from: getStartOfDay(offset, endedAt).toISOString(),
+    to: getEndOfDay(offset, endedAt).toISOString(),
   });
   await invalidateSubjectTimerQueries();
+  useAuthStore.getState().fetchLifetimeFocus();
 };
 
 const isNotFound = (error: unknown) =>

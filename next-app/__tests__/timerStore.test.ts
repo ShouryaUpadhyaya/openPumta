@@ -109,4 +109,20 @@ describe('timer store', () => {
     await store.getState().startWork(8);
     expect(store.getState()).toMatchObject({ phase: 'idle', running: false });
   });
+
+  it('uses the day the session ended on for linked habits', async () => {
+    const { store, patches } = await load();
+    vi.setSystemTime(new Date(2026, 5, 11, 9)); // laptop woke up the next morning
+    store.setState({ ...working(0), phaseStartedAt: new Date(2026, 5, 10, 22).getTime() });
+
+    await store.getState().endWork(false);
+    expect(patches()[0][1]).toMatchObject({ from: new Date(2026, 5, 10).toISOString() });
+  });
+
+  it('refreshes lifetime focus after a session', async () => {
+    const { api, store } = await load();
+    store.setState(working(5 * MIN));
+    await store.getState().endWork(true);
+    expect(api.get).toHaveBeenCalledWith('/users/lifetime-focus');
+  });
 });
