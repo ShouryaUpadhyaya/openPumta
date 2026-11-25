@@ -88,4 +88,29 @@ describe('DailyReviewPanel', () => {
     visibility.mockRestore();
     vi.unstubAllGlobals();
   });
+
+  it("never shows one day's text under another day while that day is loading", async () => {
+    const { rerender } = render(panel(client, day(11)));
+    await waitFor(() => expect(journal().value).toBe('day eleven'));
+    rerender(panel(client, day(10)));
+    await waitFor(() => expect(journal().value).toBe('day ten'));
+
+    // Day 11 is cached but being refetched
+    await act(() => client.invalidateQueries({ queryKey: ['dailyRating'], refetchType: 'none' }));
+    vi.mocked(api.get).mockReturnValue(new Promise(() => {}));
+    rerender(panel(client, day(11)));
+
+    expect(screen.queryByDisplayValue('day ten')).toBeNull();
+  });
+
+  it("does not offer to save another day's questions as the template", async () => {
+    const { rerender } = render(panel(client, day(10)));
+    await waitFor(() => expect(journal().value).toBe('day ten'));
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(screen.getByText('Save Template')).toBeInTheDocument();
+
+    rerender(panel(client, day(11)));
+    await waitFor(() => expect(journal().value).toBe('day eleven'));
+    expect(screen.queryByText('Save Template')).toBeNull();
+  });
 });
