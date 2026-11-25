@@ -26,21 +26,20 @@ export const useDailyRatingStats = () => {
   });
 };
 
+export interface ReviewPayload {
+  rating?: number;
+  description?: string;
+  date?: string;
+  content?: any;
+}
+
 export const useSubmitDailyRating = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({
-      rating,
-      description,
-      date,
-      content,
-    }: {
-      rating?: number;
-      description?: string;
-      date?: string;
-      content?: any;
-    }) => {
+    // One save at a time, in order: an older save must not land after a newer one
+    scope: { id: 'daily-rating' },
+    mutationFn: async ({ rating, description, date, content }: ReviewPayload) => {
       const { data } = await api.post('/daily-rating', { rating, description, date, content });
       return data.data;
     },
@@ -51,6 +50,29 @@ export const useSubmitDailyRating = () => {
       }
     },
   });
+};
+
+/** Saves a review, also when the change arrives while the tab is being closed. */
+export const useSaveReview = () => {
+  const { mutate } = useSubmitDailyRating();
+
+  return (payload: ReviewPayload) => {
+    if (document.visibilityState !== 'hidden') {
+      mutate(payload);
+      return;
+    }
+    // A normal request is cancelled when the tab closes; a keepalive one is not. If the tab
+    // turns out to stay open, repeat the save normally so it is ordered after pending ones.
+    fetch('/api/daily-rating', {
+      method: 'POST',
+      keepalive: true,
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+      .catch(() => {})
+      .finally(() => mutate(payload));
+  };
 };
 
 export const useDailyRatingByDate = (date: string) => {
