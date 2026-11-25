@@ -45,7 +45,7 @@ export function AvatarDisplay({ activeAvatar, focusMs, onClick }: AvatarDisplayP
       </div>
 
       {nextMilestone && (
-        <div className="w-full max-w-[120px] opacity-0 group-hover:opacity-100 transition-opacity absolute -bottom-4">
+        <div className="w-full max-w-[120px] opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100 transition-opacity absolute -bottom-4">
           <Progress value={progressPercent} className="h-1.5" />
           <div className="text-[10px] text-muted-foreground text-center mt-1">
             {nextMilestone.label}

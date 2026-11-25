@@ -272,7 +272,7 @@ export default function DailyReviewPanel({
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="h-8 w-8 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity"
+                      className="h-8 w-8 text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 transition-opacity"
                       onClick={() => removeQuestion(q.id)}
                       aria-label="Remove question"
                     >

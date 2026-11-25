@@ -260,12 +260,13 @@ export default function SubjectLogsDialog({ isOpen, onClose, subject }: SubjectL
                                 </div>
 
                                 {/* Hover Actions */}
-                                <div className="absolute right-2 top-2 opacity-0 group-hover/log:opacity-100 transition-opacity flex items-center gap-1 bg-background/90 backdrop-blur-md p-1 rounded-lg border shadow-sm z-10">
+                                <div className="absolute right-2 top-2 opacity-0 group-hover/log:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100 transition-opacity flex items-center gap-1 bg-background/90 backdrop-blur-md p-1 rounded-lg border shadow-sm z-10">
                                   <Button
                                     size="icon"
                                     variant="ghost"
                                     className="h-10 w-10 md:h-7 md:w-7 text-muted-foreground hover:text-foreground"
                                     onClick={() => handleEditClick(log)}
+                                    aria-label="Edit log"
                                   >
                                     <Edit2 className="w-3.5 h-3.5" />
                                   </Button>
@@ -274,6 +275,7 @@ export default function SubjectLogsDialog({ isOpen, onClose, subject }: SubjectL
                                     variant="ghost"
                                     className="h-10 w-10 md:h-7 md:w-7 text-destructive hover:bg-destructive/10"
                                     onClick={() => handleDelete(log.id)}
+                                    aria-label="Delete log"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
                                   </Button>
@@ -281,7 +283,7 @@ export default function SubjectLogsDialog({ isOpen, onClose, subject }: SubjectL
 
                                 {/* Hover Metadata */}
                                 {height > 60 && (
-                                  <div className="mt-auto opacity-0 group-hover/log:opacity-100 transition-opacity text-xs font-medium text-muted-foreground flex items-center gap-2">
+                                  <div className="mt-auto opacity-0 group-hover/log:opacity-100 pointer-coarse:opacity-100 transition-opacity text-xs font-medium text-muted-foreground flex items-center gap-2">
                                     <span>End: {formatTime(log.endedAt)}</span>
                                   </div>
                                 )}
