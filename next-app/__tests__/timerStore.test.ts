@@ -125,4 +125,24 @@ describe('timer store', () => {
     await store.getState().endWork(true);
     expect(api.get).toHaveBeenCalledWith('/users/lifetime-focus');
   });
+
+  it('follows a session that was ended in another tab', async () => {
+    const { store, patches } = await load();
+    store.setState(working(26 * MIN));
+
+    const saved = JSON.parse(localStorage.getItem('timer-storage')!);
+    Object.assign(saved.state, { phase: 'idle', running: false, phaseStartedAt: null });
+    localStorage.setItem('timer-storage', JSON.stringify(saved));
+
+    // This tab ticks before the storage event arrives
+    await store.getState().endWork(false);
+    expect(patches()).toHaveLength(0);
+
+    store.setState(working(0));
+    localStorage.setItem('timer-storage', JSON.stringify(saved));
+    window.dispatchEvent(
+      new StorageEvent('storage', { key: 'timer-storage', newValue: JSON.stringify(saved) }),
+    );
+    expect(store.getState().phase).toBe('idle');
+  });
 });
