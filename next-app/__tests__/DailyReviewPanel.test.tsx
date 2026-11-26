@@ -113,4 +113,33 @@ describe('DailyReviewPanel', () => {
     await waitFor(() => expect(journal().value).toBe('day eleven'));
     expect(screen.queryByText('Save Template')).toBeNull();
   });
+
+  it('shows old-editor reviews as text and does not throw the original away', async () => {
+    reviews['2026-06-10'] = {
+      rating: 5,
+      content: [
+        { type: 'heading', content: [{ type: 'text', text: 'Wins' }], children: [] },
+        {
+          type: 'checkListItem',
+          props: { checked: true },
+          content: [{ type: 'text', text: 'Read' }],
+          children: [],
+        },
+      ],
+    };
+    render(panel(client, day(10)));
+    await waitFor(() => expect(journal().value).toContain('Wins'));
+    expect(journal().value).toContain('Read');
+
+    fireEvent.focus(journal());
+    fireEvent.change(journal(), { target: { value: journal().value + '\nmore' } });
+    fireEvent.blur(journal());
+
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    const saved = posts()[0].content as { journal: string; habits: unknown };
+    expect(saved.journal).toContain('Wins');
+    expect(saved.journal).toContain('more');
+    // Checklist analytics on the stats page read this field
+    expect(saved.habits).toEqual([{ text: 'Read', checked: true }]);
+  });
 });

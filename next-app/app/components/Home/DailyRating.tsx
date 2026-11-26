@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Card } from '@/components/ui/card';
 import { useDailyRatingStats, useSaveReview, useDailyRatingByDate } from '@/hooks/useRatings';
+import { parseReviewContent } from '@/lib/reviewContent';
 import Loading from './review/Loading';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import FullScreenReview from './review/FullScreenReview';
@@ -29,22 +30,11 @@ export default function DailyRating() {
   const currentRating = dailyData?.rating?.rating || 0;
   const hasRatedToday = currentRating > 0;
 
-  let initialJournal = '';
-  const content = dailyData?.rating?.content || dailyData?.template;
-  if (content && !Array.isArray(content)) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    initialJournal = (content as any).journal || '';
-  } else if (content && Array.isArray(content)) {
-    initialJournal = 'Legacy review format. Open fullscreen to view.';
-  }
+  const content = parseReviewContent(dailyData?.rating?.content || dailyData?.template);
 
   // Only the edited field is sent; the server keeps the other one as it is
   const handleJournalChange = (journal: string) => {
-    const current = content && !Array.isArray(content) ? content : {};
-    saveReview({
-      date: selectedDateStr,
-      content: { customQuestions: [], ...current, journal },
-    });
+    saveReview({ date: selectedDateStr, content: { ...content, journal } });
   };
 
   const handleRatingChange = (rating: number) => {
@@ -77,7 +67,7 @@ export default function DailyRating() {
           <DailyRatingToday
             stats={stats}
             selectedDateStr={selectedDateStr}
-            initialJournal={initialJournal}
+            initialJournal={content.journal}
             currentRating={currentRating}
             handleRatingChange={handleRatingChange}
             handleJournalChange={handleJournalChange}

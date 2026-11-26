@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { ChevronLeft, ChevronRight, Star, Save, Trash2, GripVertical, Plus } from 'lucide-react';
 import { getLocalIsoDate } from '@/lib/utils';
+import { parseReviewContent, type CustomQuestion, type ReviewContent } from '@/lib/reviewContent';
 import { useDailyRatingByDate, useSaveReview, useUpdateReviewTemplate } from '@/hooks/useRatings';
 import { useDebouncedField } from '@/hooks/useDebouncedField';
 import { toast } from 'sonner';
@@ -28,10 +29,8 @@ function DebouncedInput({
   return <Input placeholder={placeholder} className={className} {...field} />;
 }
 
-type CustomQuestion = { id: string; question: string; answer: string };
-type ReviewContent = { journal?: string; customQuestions?: CustomQuestion[] };
 /** What is on screen, together with the day it belongs to. */
-type Draft = { date: string; rating: number; journal: string; customQuestions: CustomQuestion[] };
+type Draft = ReviewContent & { date: string; rating: number };
 
 const createQuestion = (): CustomQuestion => ({
   id: Math.random().toString(),
@@ -78,21 +77,11 @@ export default function DailyReviewPanel({
   useEffect(() => {
     if (!data || isFetching || draftRef.current?.date === selectedDateStr) return;
 
-    const content = data.rating?.content || data.template;
     const next: Draft = {
+      ...parseReviewContent(data.rating?.content || data.template),
       date: selectedDateStr,
       rating: data.rating?.rating || 0,
-      journal: '',
-      customQuestions: [],
     };
-    if (content && Array.isArray(content)) {
-      // Legacy BlockNote format
-      next.journal = 'Legacy review format detected. This review was written in the old editor.';
-    } else if (content) {
-      next.journal = (content as ReviewContent).journal || '';
-      next.customQuestions = (content as ReviewContent).customQuestions || [];
-    }
-
     draftRef.current = next;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setDraft(next);
@@ -112,11 +101,8 @@ export default function DailyReviewPanel({
     const next = { ...current, ...change(current) };
     draftRef.current = next;
     setDraft(next);
-    saveReview({
-      rating: next.rating === 0 ? undefined : next.rating,
-      date: next.date,
-      content: { journal: next.journal, customQuestions: next.customQuestions },
-    });
+    const { date: reviewDate, rating: stars, ...content } = next;
+    saveReview({ rating: stars === 0 ? undefined : stars, date: reviewDate, content });
   };
 
   const handleSaveAsTemplate = () => {
