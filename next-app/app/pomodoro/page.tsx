@@ -28,14 +28,16 @@ function PomodoroPage() {
 
   const runningSubject = Subjects.find((subject) => subject.id === activeSubjectId);
 
+  // The list also has archived subjects, for their share of today's total
+  const activeSubjects = Subjects.filter((s) => !s.deleted && !s.isDeleted);
+
   const handleMainAction = async () => {
     if (phase === 'work') {
       await store.endWork(true);
     } else if (phase === 'idle') {
-      if (activeSubjectId) {
-        await store.startWork(activeSubjectId);
-      } else if (Subjects.length > 0) {
-        await store.startWork(Subjects[0].id);
+      const subject = activeSubjects.find((s) => s.id === activeSubjectId) ?? activeSubjects[0];
+      if (subject) {
+        await store.startWork(subject.id);
       } else {
         toast.error('Please create a subject on the dashboard first!');
       }
