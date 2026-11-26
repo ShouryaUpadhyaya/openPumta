@@ -82,15 +82,17 @@ export const useCreateHabit = () => {
 
 import { useAuthStore } from '@/store/useAuthStore';
 import { getDayWindow } from '@/lib/dateUtils';
+import { useDayStart } from './useToday';
 
 export const useHabitDashboard = (dateStr?: string) => {
   const { user } = useAuthStore();
   const startOfDayOffset = user?.startOfDay || '00:00';
 
+  useDayStart(); // re-render when a new day starts: "today" is then another window
   const { from, to } = getDayWindow(startOfDayOffset, dateStr);
 
   return useQuery({
-    queryKey: ['habitDashboard', dateStr, startOfDayOffset],
+    queryKey: ['habitDashboard', dateStr, from.toISOString()],
     queryFn: async () => {
       const { data } = await api.get(`/habits/dashboard`, {
         params: { date: dateStr, from: from.toISOString(), to: to.toISOString() },

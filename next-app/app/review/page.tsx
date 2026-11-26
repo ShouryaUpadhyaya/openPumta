@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import { BarChart3, CalendarCheck, History } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useDailyRatingStats } from '@/hooks/useRatings';
+import { useSelectedDate } from '@/hooks/useToday';
 import { getLocalIsoDate } from '@/lib/utils';
 import DailyReviewPanel from '../components/Home/review/DailyReviewPanel';
 import {
@@ -14,7 +15,7 @@ import { CollapsibleSection } from './components/CollapsibleSection';
 import { ReviewStats } from './components/ReviewStats';
 
 export default function ReviewPage() {
-  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
+  const [selectedDate, setSelectedDate] = useSelectedDate();
   const { data: stats } = useDailyRatingStats();
 
   const selectedDateStr = getLocalIsoDate(selectedDate);

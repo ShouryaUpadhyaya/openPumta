@@ -9,6 +9,7 @@ import {
   HabitDifficulty,
 } from '@/hooks/useHabits';
 import { useHabitRewards } from '@/hooks/useHabitRewards';
+import { useSelectedDate, useToday } from '@/hooks/useToday';
 import { useSubjects } from '@/hooks/useSubjects';
 import { Button } from '@/components/ui/button';
 import {
@@ -62,7 +63,8 @@ const FILTER_OPTIONS: { label: string; value: FilterRange }[] = [
 ];
 
 export default function HabitsPage() {
-  const [selectedDate, setSelectedDate] = useState(new Date());
+  const today = useToday();
+  const [selectedDate, setSelectedDate] = useSelectedDate();
   const selectedDateStr = getLocalIsoDate(selectedDate);
   const isToday = selectedDateStr === getLocalIsoDate(new Date());
 
@@ -78,11 +80,10 @@ export default function HabitsPage() {
 
   const fromDateString = useMemo(() => {
     if (filterRange === 'all') return new Date(2020, 0, 1).toISOString();
-    const d = new Date();
+    const d = new Date(today);
     d.setDate(d.getDate() - (filterRange - 1));
-    d.setHours(0, 0, 0, 0);
     return d.toISOString();
-  }, [filterRange]);
+  }, [filterRange, today]);
 
   const { data: habitsWithLogs } = useHabitsWithLogs(fromDateString);
   const { data: subjects } = useSubjects();
@@ -109,7 +110,7 @@ export default function HabitsPage() {
       if (allDates.length === 0) {
         const arr = [];
         for (let i = 20; i >= 0; i--) {
-          const d = new Date();
+          const d = new Date(today);
           d.setDate(d.getDate() - i);
           arr.push(getLocalIsoDate(d));
         }
@@ -118,8 +119,6 @@ export default function HabitsPage() {
       const earliest = allDates.sort()[0];
       const arr = [];
       let cur = new Date(earliest);
-      const today = new Date();
-      today.setHours(23, 59, 59, 999);
       while (cur <= today) {
         arr.push(getLocalIsoDate(cur));
         cur = new Date(cur);
@@ -129,12 +128,12 @@ export default function HabitsPage() {
     }
     const arr = [];
     for (let i = filterRange - 1; i >= 0; i--) {
-      const d = new Date();
+      const d = new Date(today);
       d.setDate(d.getDate() - i);
       arr.push(getLocalIsoDate(d));
     }
     return arr;
-  }, [filterRange, habitsWithLogs]);
+  }, [filterRange, habitsWithLogs, today]);
 
   const gridCols =
     daysArray.length <= 21 ? 'grid-cols-7' : daysArray.length <= 30 ? 'grid-cols-6' : 'grid-cols-7';
