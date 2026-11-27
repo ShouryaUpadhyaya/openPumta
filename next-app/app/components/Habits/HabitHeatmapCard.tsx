@@ -109,7 +109,7 @@ export function HabitHeatmapCard({
             variant="ghost"
             size="icon"
             onClick={() => onEdit(habit)}
-            className="text-muted-foreground hover:text-foreground h-8 w-8 hidden md:flex opacity-0 group-hover:opacity-100 transition-opacity"
+            className="text-muted-foreground hover:text-foreground h-8 w-8 hidden md:flex opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 transition-opacity"
             title="Edit Habit"
           >
             <Pencil className="h-3.5 w-3.5" />
@@ -124,7 +124,7 @@ export function HabitHeatmapCard({
               className={`h-9 px-3 text-xs md:h-7 md:px-2 md:text-[10px] transition-all ${
                 isCompletedMinimum
                   ? 'bg-primary/20 text-primary border-primary/30 opacity-100'
-                  : 'opacity-100 md:opacity-0 group-hover:opacity-100 text-muted-foreground'
+                  : 'opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 pointer-coarse:enabled:opacity-100 text-muted-foreground'
               }`}
             >
               Min
@@ -144,7 +144,7 @@ export function HabitHeatmapCard({
             variant="ghost"
             size="icon"
             onClick={() => setIsDeleteOpen(true)}
-            className="text-destructive hover:bg-destructive/10 h-8 w-8 hidden md:flex opacity-0 group-hover:opacity-100 transition-opacity"
+            className="text-destructive hover:bg-destructive/10 h-8 w-8 hidden md:flex opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 transition-opacity"
             title="Delete Habit"
           >
             <Trash2 className="h-4 w-4" />

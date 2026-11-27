@@ -62,7 +62,7 @@ export function HabitCard({
             variant="ghost"
             size="icon"
             onClick={() => onEdit(habit)}
-            className="h-7 w-7 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-foreground"
+            className="h-7 w-7 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 pointer-coarse:opacity-100 transition-opacity text-muted-foreground hover:text-foreground"
             title="Edit"
           >
             <Pencil className="h-3 w-3" />
@@ -109,7 +109,7 @@ export function HabitCard({
                       className={`h-7 px-2 text-[10px] transition-all hidden sm:flex ${
                         isCompletedMinimum
                           ? 'bg-primary/20 text-primary border-primary/30 opacity-100'
-                          : 'opacity-0 group-hover:opacity-100 text-muted-foreground'
+                          : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:enabled:opacity-100 text-muted-foreground'
                       }`}
                     >
                       Min
