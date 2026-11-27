@@ -8,8 +8,9 @@ import { HabitConsistencyChart } from './Stats/HabitConsistencyChart';
 import { WeeklyPatternChart } from './Stats/WeeklyPatternChart';
 import { SessionStatsCard } from './Stats/SessionStatsCard';
 
+import { useDayOf } from '@/hooks/useToday';
 import { useTimerStore } from '@/store/useTimerStore';
-import { getLocalIsoDate, parseLocalIsoDate } from '@/lib/utils';
+import { parseLocalIsoDate } from '@/lib/utils';
 
 const FALLBACK_COLORS = ['#0088FE', '#FF8042', '#00C49F', '#FFBB28', '#FF8042'];
 
@@ -20,6 +21,7 @@ function Stats() {
   const [chartColors, setChartColors] = useState<string[]>(FALLBACK_COLORS);
 
   const store = useTimerStore();
+  const dayOf = useDayOf();
   const [localNow, setLocalNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -74,7 +76,7 @@ function Stats() {
     const arr = statsData?.focusTimeArray || [];
     if (store.phase === 'work' && store.running && store.activeSubjectId && store.phaseStartedAt) {
       const durationHrs = (localNow - (store.phaseStartedAt as number)) / 1000 / 3600;
-      const todayIso = getLocalIsoDate(new Date(store.phaseStartedAt as number));
+      const todayIso = dayOf(store.phaseStartedAt as number);
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const existing = arr.find((l: any) => l.date === todayIso);
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -95,6 +97,7 @@ function Stats() {
     store.activeSubjectId,
     store.phaseStartedAt,
     localNow,
+    dayOf,
   ]);
 
   const sessionStats = useMemo(() => computeSessionStats(augmentedSubjects), [augmentedSubjects]);

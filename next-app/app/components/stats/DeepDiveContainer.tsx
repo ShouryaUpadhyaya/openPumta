@@ -3,6 +3,7 @@ import type { Subject } from '@/types/subject';
 import type { Habit } from '@/types/habit';
 import type { DailyRating } from '@/types/rating';
 import { TimelineItem } from '@/hooks/useStats';
+import { useDayOf } from '@/hooks/useToday';
 import {
   computeFocusTrend,
   computeBurnoutRisk,
@@ -24,7 +25,7 @@ import RatingHeatmap from './deep-dive/RatingHeatmap';
 import ReviewStreaksPanel from './deep-dive/ReviewStreaksPanel';
 import CheckboxAnalyticsPanel from './deep-dive/CheckboxAnalyticsPanel';
 import CorrelationInsights from './deep-dive/CorrelationInsights';
-import { getLocalIsoDate } from '@/lib/utils';
+import { getLocalIsoDate, parseLocalIsoDate } from '@/lib/utils';
 
 interface DeepDiveContainerProps {
   focusLogs: { date: string; focusTimeSecs: number }[];
@@ -41,8 +42,9 @@ export default function DeepDiveContainer({
   habitsData,
   ratingStats,
 }: DeepDiveContainerProps) {
+  const dayOf = useDayOf();
   const focusTrend = useMemo(() => computeFocusTrend(focusLogs), [focusLogs]);
-  const habitStreaks = useMemo(() => computeHabitStreaks(habitsData), [habitsData]);
+  const habitStreaks = useMemo(() => computeHabitStreaks(habitsData, dayOf), [habitsData, dayOf]);
 
   const overallHabitConsistency = useMemo(() => {
     if (!habitStreaks.length) return 0;
@@ -58,15 +60,13 @@ export default function DeepDiveContainer({
   // C11: Focus Habits Correlation
   const correlationData = useMemo(() => {
     const data = [];
-    const d = new Date();
+    const d = parseLocalIsoDate(dayOf(new Date()));
     d.setDate(d.getDate() - 30); // Last 30 days
 
     // Get habit completion mapping
     const habitMap = new Map<string, { total: number; done: number }>();
     habitsData.forEach((h) => {
-      const logs = new Set(
-        (h.log || []).filter((l) => !l.deleted).map((l) => getLocalIsoDate(new Date(l.startedAt))),
-      );
+      const logs = new Set((h.log || []).filter((l) => !l.deleted).map((l) => dayOf(l.startedAt)));
       // We assume every habit is due every day for simple correlation
       for (let i = 0; i < 30; i++) {
         const testDate = new Date(d);
@@ -94,18 +94,18 @@ export default function DeepDiveContainer({
       d.setDate(d.getDate() + 1);
     }
     return data;
-  }, [focusLogs, habitsData]);
+  }, [focusLogs, habitsData, dayOf]);
 
   // C12: Goal Reality Bars
   const goalRealityData = useMemo(() => {
     const activeSubjects = subjects.filter((s) => !s.deleted);
-    return computeGoalProgress(activeSubjects).map((g) => ({
+    return computeGoalProgress(activeSubjects, dayOf).map((g) => ({
       subject: g.name,
       actual: g.actual / 3600,
       goal: g.goal / 3600,
       color: g.color,
     }));
-  }, [subjects]);
+  }, [subjects, dayOf]);
 
   // BlockNote Review Deep Dive Data
   const reviewHistory = ratingStats?.history || [];

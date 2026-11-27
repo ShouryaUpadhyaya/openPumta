@@ -8,7 +8,7 @@ import Loading from './review/Loading';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import FullScreenReview from './review/FullScreenReview';
 import { getLocalIsoDate } from '@/lib/utils';
-import { useSelectedDate } from '@/hooks/useToday';
+import { useSelectedDate, useToday } from '@/hooks/useToday';
 import { DailyRatingHeader } from './DailyRating/DailyRatingHeader';
 import { DailyRatingToday } from './DailyRating/DailyRatingToday';
 import { DailyRatingHistory } from './DailyRating/DailyRatingHistory';
@@ -16,7 +16,7 @@ import { DailyRatingHistory } from './DailyRating/DailyRatingHistory';
 export default function DailyRating() {
   const { data: stats, isLoading } = useDailyRatingStats();
   const saveReview = useSaveReview();
-  const [selectedDate, setSelectedDate] = useSelectedDate();
+  const [selectedDate, setSelectedDate] = useSelectedDate(useToday());
   const selectedDateStr = getLocalIsoDate(selectedDate);
   const isToday = selectedDateStr === getLocalIsoDate(new Date());
 

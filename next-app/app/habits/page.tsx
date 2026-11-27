@@ -9,7 +9,7 @@ import {
   HabitDifficulty,
 } from '@/hooks/useHabits';
 import { useHabitRewards } from '@/hooks/useHabitRewards';
-import { useSelectedDate, useToday } from '@/hooks/useToday';
+import { useDayOf, useDayStart, useSelectedDate } from '@/hooks/useToday';
 import { useSubjects } from '@/hooks/useSubjects';
 import { Button } from '@/components/ui/button';
 import {
@@ -63,10 +63,11 @@ const FILTER_OPTIONS: { label: string; value: FilterRange }[] = [
 ];
 
 export default function HabitsPage() {
-  const today = useToday();
-  const [selectedDate, setSelectedDate] = useSelectedDate();
+  const today = useDayStart();
+  const dayOf = useDayOf();
+  const [selectedDate, setSelectedDate] = useSelectedDate(today);
   const selectedDateStr = getLocalIsoDate(selectedDate);
-  const isToday = selectedDateStr === getLocalIsoDate(new Date());
+  const isToday = selectedDateStr === getLocalIsoDate(today);
 
   const { data: dashboardData, isLoading: dashboardLoading } = useHabitDashboard(selectedDateStr);
 
@@ -104,7 +105,7 @@ export default function HabitsPage() {
       habitsWithLogs?.forEach((h: any) => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         h.log?.forEach((l: any) => {
-          allDates.push(getLocalIsoDate(new Date(l.startedAt)));
+          allDates.push(dayOf(l.startedAt));
         });
       });
       if (allDates.length === 0) {
@@ -133,7 +134,7 @@ export default function HabitsPage() {
       arr.push(getLocalIsoDate(d));
     }
     return arr;
-  }, [filterRange, habitsWithLogs, today]);
+  }, [filterRange, habitsWithLogs, today, dayOf]);
 
   const gridCols =
     daysArray.length <= 21 ? 'grid-cols-7' : daysArray.length <= 30 ? 'grid-cols-6' : 'grid-cols-7';
@@ -277,13 +278,13 @@ export default function HabitsPage() {
 
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             detailedHabit?.log?.forEach((l: any) => {
-              const dateStr = getLocalIsoDate(new Date(l.startedAt));
+              const dateStr = dayOf(l.startedAt);
               completionDates.set(dateStr, l.isBadDayPlan || false);
             });
 
             if (isCompletedToday) {
               const todayLog = todayStats.find((l: HabitLog) => l.habitId === habit.id);
-              completionDates.set(getLocalIsoDate(new Date()), todayLog?.isBadDayPlan || false);
+              completionDates.set(getLocalIsoDate(today), todayLog?.isBadDayPlan || false);
             }
 
             const linkedSubject = habit.subjects?.[0]
@@ -303,6 +304,7 @@ export default function HabitsPage() {
                 completionDates={completionDates}
                 linkedSubject={linkedSubject}
                 daysArray={daysArray}
+                todayStr={getLocalIsoDate(today)}
                 gridCols={gridCols}
                 filterRange={filterRange}
                 selectedDateStr={selectedDateStr}

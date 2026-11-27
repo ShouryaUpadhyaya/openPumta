@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
-import { getStartOfDay } from '@/lib/dateUtils';
+import { getLogicalIsoDate, getStartOfDay } from '@/lib/dateUtils';
 import { getLocalIsoDate, parseLocalIsoDate } from '@/lib/utils';
 import { useAuthStore } from '@/store/useAuthStore';
 
@@ -64,9 +64,15 @@ export const useDayStart = (): Date => {
   return useMemo(() => new Date(start), [start]);
 };
 
+/** Returns the day ("YYYY-MM-DD") a moment counts towards, by the start-of-day setting. */
+export const useDayOf = () => {
+  const { user } = useAuthStore();
+  const offset = user?.startOfDay || '00:00';
+  return useCallback((at: Date | string | number) => getLogicalIsoDate(offset, at), [offset]);
+};
+
 /** A date picker's state that stays on today when a new day starts, unless a past day is open. */
-export const useSelectedDate = () => {
-  const today = useToday();
+export const useSelectedDate = (today: Date) => {
   const [picked, setPicked] = useState<Date | null>(null);
   const selectedDate = picked ?? today;
 

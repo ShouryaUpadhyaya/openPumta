@@ -1,3 +1,5 @@
+import { getLocalIsoDate } from './utils';
+
 export function getStartOfDay(startOfDayOffset: string, date: Date = new Date()): Date {
   const [offsetHours, offsetMinutes] = startOfDayOffset.split(':').map(Number);
 
@@ -16,6 +18,17 @@ export function getStartOfDay(startOfDayOffset: string, date: Date = new Date())
 
   targetDate.setHours(offsetHours, offsetMinutes, 0, 0);
   return targetDate;
+}
+
+/**
+ * The day ("YYYY-MM-DD") a moment counts towards. With a day starting at 05:00, a session at
+ * 01:00 still belongs to the day before, as in the server's stats.
+ */
+export function getLogicalIsoDate(
+  startOfDayOffset: string,
+  date: Date | string | number = new Date(),
+): string {
+  return getLocalIsoDate(getStartOfDay(startOfDayOffset, new Date(date)));
 }
 
 export function getEndOfDay(startOfDayOffset: string, date: Date = new Date()): Date {
