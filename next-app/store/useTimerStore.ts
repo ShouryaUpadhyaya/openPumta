@@ -19,6 +19,23 @@ const endSubjectLog = async (subjectId: number, endedAt: Date) => {
   await invalidateSubjectTimerQueries();
 };
 
+const isNotFound = (error: unknown) =>
+  (error as { response?: { status?: number } })?.response?.status === 404;
+
+// Starting and ending wait for the server. While one is under way every further request is
+// ignored: the engine asks for a due transition on each tick, and buttons get double-clicked.
+let busy: Promise<void> | null = null;
+const exclusively = (action: () => Promise<void>): Promise<void> => {
+  busy ??= action().finally(() => {
+    busy = null;
+  });
+  return busy;
+};
+
+// After a failure (e.g. offline) don't ask the server again on every tick
+const AUTO_RETRY_MS = 30_000;
+let autoRetryAt = 0;
+
 export type TimerPhase = 'work' | 'shortBreak' | 'longBreak' | 'idle';
 export type TimerMode = 'pomodoro' | 'stopwatch';
 
@@ -63,10 +80,12 @@ interface TimerState {
 
   startWork: (subjectId: number) => Promise<void>;
   endWork: (manual?: boolean) => Promise<void>;
-  completeBreak: () => void;
-  skipBreak: () => void;
+  completeBreak: () => Promise<void>;
+  skipBreak: () => Promise<void>;
   reset: () => void;
 }
+
+const STOPPED = { phase: 'idle', running: false, phaseStartedAt: null, durationMs: 0 } as const;
 
 export const useTimerStore = create<TimerState>()(
   persist(
@@ -110,129 +129,28 @@ export const useTimerStore = create<TimerState>()(
       setColors: (work, short, long) =>
         set({ workColor: work, shortBreakColor: short, longBreakColor: long }),
 
-      startWork: async (subjectId) => {
-        const state = get();
+      startWork: (subjectId) =>
+        run('start timer', () => {
+          const { phase, running, activeSubjectId } = get();
+          // Pressing play on the running subject ends its session
+          return phase === 'work' && running && activeSubjectId === subjectId
+            ? finishWork(Date.now())
+            : beginWork(subjectId);
+        }),
 
-        // 1. If already in work for THIS subject end session
-        if (state.phase === 'work' && state.activeSubjectId === subjectId && state.running) {
-          await endSubjectLog(state.activeSubjectId, new Date());
-          if (state.mode === 'stopwatch') {
-            set({
-              phase: 'idle',
-              running: false,
-              phaseStartedAt: null,
-              durationMs: 0,
-            });
-            return;
-          }
+      endWork: (manual = true) =>
+        run('end timer', async () => {
+          const { phaseStartedAt, durationMs } = get();
+          if (manual) await finishWork(Date.now());
+          else if (isDue()) await finishWork((phaseStartedAt ?? 0) + durationMs);
+        }),
 
-          const nextCompleted = state.completedPomodoros + 1;
-          const isLongBreak = nextCompleted % 4 === 0;
-          const nextPhase = isLongBreak ? 'longBreak' : 'shortBreak';
-          const breakDuration = isLongBreak
-            ? state.settings.longBreakDuration
-            : state.settings.shortBreakDuration;
+      completeBreak: () =>
+        run('complete break', async () => {
+          if (isDue()) await finishBreak();
+        }),
 
-          set({
-            completedPomodoros: nextCompleted,
-            phase: nextPhase,
-            running: true,
-            phaseStartedAt: Date.now(),
-            durationMs: breakDuration,
-          });
-          return;
-        }
-
-        // 2. If switching subjects or currently in work, end the previous session
-        if (state.phase === 'work' && state.activeSubjectId) {
-          try {
-            await endSubjectLog(state.activeSubjectId, new Date());
-          } catch (e) {
-            console.error('Failed to end previous timer:', e);
-          }
-        }
-
-        // 3. Start new backend log
-        try {
-          await api.patch(`/subject/${subjectId}/startTimer`);
-          await invalidateSubjectTimerQueries();
-        } catch (e) {
-          console.error('Failed to start new timer:', e);
-          return;
-        }
-
-        // 4. Update local state
-        set({
-          activeSubjectId: subjectId,
-          ownerId: useAuthStore.getState().user?.id,
-          phase: 'work',
-          running: true,
-          phaseStartedAt: Date.now(),
-          durationMs: state.settings.workDuration,
-        });
-      },
-
-      endWork: async (manual = true) => {
-        const state = get();
-        if (state.phase !== 'work' || !state.activeSubjectId) return;
-
-        // 1. Finalize backend log
-        const targetEnd = manual
-          ? Date.now()
-          : (state.phaseStartedAt || Date.now()) + state.durationMs;
-
-        try {
-          await endSubjectLog(state.activeSubjectId, new Date(targetEnd));
-        } catch (e) {
-          console.error('Failed to end timer:', e);
-        }
-
-        // 2. Determine next phase
-        if (state.mode === 'stopwatch') {
-          set({
-            phase: 'idle',
-            running: false,
-            phaseStartedAt: null,
-            durationMs: 0,
-          });
-          return;
-        }
-
-        const nextCompleted = state.completedPomodoros + 1;
-        const isLongBreak = nextCompleted % 4 === 0;
-        const nextPhase = isLongBreak ? 'longBreak' : 'shortBreak';
-        const breakDuration = isLongBreak
-          ? state.settings.longBreakDuration
-          : state.settings.shortBreakDuration;
-
-        set({
-          completedPomodoros: nextCompleted,
-          phase: nextPhase,
-          running: true,
-          phaseStartedAt: Date.now(),
-          durationMs: breakDuration,
-        });
-      },
-
-      completeBreak: () => {
-        const state = get();
-        if (state.phase === 'work' || state.phase === 'idle') return;
-
-        if (state.settings.autoStartWork && state.activeSubjectId) {
-          get().startWork(state.activeSubjectId);
-        } else {
-          set({
-            phase: 'idle',
-            running: false,
-            phaseStartedAt: null,
-            durationMs: 0,
-          });
-        }
-      },
-
-      skipBreak: () => {
-        get().completeBreak();
-      },
+      skipBreak: () => run('skip break', finishBreak),
 
       reset: () => {
         const state = get();
@@ -243,13 +161,7 @@ export const useTimerStore = create<TimerState>()(
             console.error('Failed to end timer on reset:', e),
           );
         }
-        set({
-          phase: 'idle',
-          running: false,
-          phaseStartedAt: null,
-          durationMs: 0,
-          completedPomodoros: 0,
-        });
+        set({ ...STOPPED, completedPomodoros: 0 });
       },
     }),
     {
@@ -258,14 +170,96 @@ export const useTimerStore = create<TimerState>()(
   ),
 );
 
-const IDLE_SESSION = {
-  phase: 'idle',
-  running: false,
-  activeSubjectId: null,
-  phaseStartedAt: null,
-  durationMs: 0,
-  completedPomodoros: 0,
-} as const;
+const isDue = () => {
+  const { phaseStartedAt, durationMs } = useTimerStore.getState();
+  const now = Date.now();
+  return !!phaseStartedAt && now >= phaseStartedAt + durationMs && now >= autoRetryAt;
+};
+
+/** Throws, leaving the session running, when the server could not be told. */
+const finishWork = async (endedAt: number) => {
+  const state = useTimerStore.getState();
+  if (state.phase !== 'work' || !state.activeSubjectId) return;
+  try {
+    await endSubjectLog(state.activeSubjectId, new Date(endedAt));
+  } catch (e) {
+    // 404: the log was already closed on another device, so there is nothing left to end
+    if (!isNotFound(e)) throw e;
+    await invalidateSubjectTimerQueries();
+  }
+
+  // Reset while waiting for the server
+  if (useTimerStore.getState().phaseStartedAt !== state.phaseStartedAt) return;
+
+  if (state.mode === 'stopwatch') {
+    useTimerStore.setState(STOPPED);
+    return;
+  }
+
+  const nextCompleted = state.completedPomodoros + 1;
+  const isLongBreak = nextCompleted % 4 === 0;
+  useTimerStore.setState({
+    completedPomodoros: nextCompleted,
+    phase: isLongBreak ? 'longBreak' : 'shortBreak',
+    running: true,
+    phaseStartedAt: Date.now(),
+    durationMs: isLongBreak ? state.settings.longBreakDuration : state.settings.shortBreakDuration,
+  });
+};
+
+const beginWork = async (subjectId: number) => {
+  const state = useTimerStore.getState();
+
+  // 1. If switching subjects, end the previous session
+  if (state.phase === 'work' && state.activeSubjectId) {
+    try {
+      await endSubjectLog(state.activeSubjectId, new Date());
+      useTimerStore.setState(STOPPED);
+    } catch (e) {
+      console.error('Failed to end previous timer:', e);
+    }
+  }
+
+  // 2. Start new backend log
+  try {
+    await api.patch(`/subject/${subjectId}/startTimer`);
+  } catch (e) {
+    // The subject was archived; forget it so auto-start doesn't keep asking for it
+    if (isNotFound(e)) useTimerStore.setState({ ...STOPPED, activeSubjectId: null });
+    throw e;
+  }
+  await invalidateSubjectTimerQueries();
+
+  // 3. Update local state
+  useTimerStore.setState({
+    activeSubjectId: subjectId,
+    ownerId: useAuthStore.getState().user?.id,
+    phase: 'work',
+    running: true,
+    phaseStartedAt: Date.now(),
+    durationMs: state.settings.workDuration,
+  });
+};
+
+const finishBreak = async () => {
+  const { phase, settings, activeSubjectId } = useTimerStore.getState();
+  if (phase === 'work' || phase === 'idle') return;
+  if (settings.autoStartWork && activeSubjectId) await beginWork(activeSubjectId);
+  else useTimerStore.setState(STOPPED);
+};
+
+// The API client shows the error; the session stays as it is so it can be tried again
+const run = (what: string, action: () => Promise<void>) =>
+  exclusively(async () => {
+    try {
+      await action();
+    } catch (e) {
+      autoRetryAt = Date.now() + AUTO_RETRY_MS;
+      console.error(`Failed to ${what}:`, e);
+    }
+  });
+
+const IDLE_SESSION = { ...STOPPED, activeSubjectId: null, completedPomodoros: 0 };
 
 // When a different account signs in on this browser, drop the previous account's session
 // instead of showing it as running (and closing someone else's subject log on stop).
