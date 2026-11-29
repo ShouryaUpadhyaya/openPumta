@@ -29,7 +29,7 @@ import { HabitCardSkeleton } from '@/app/components/Habits/HabitCardSkeleton';
 import { AddHabitDialog } from '@/app/components/Habits/AddHabitDialog';
 import { EditHabitDialog } from '@/app/components/Habits/EditHabitDialog';
 import { ArchivedHabitsPanel } from '@/app/components/Habits/ArchivedHabitsPanel';
-import { getLocalIsoDate } from '@/lib/utils';
+import { getLocalIsoDate, parseLocalIsoDate } from '@/lib/utils';
 
 interface Habit {
   id: number;
@@ -96,7 +96,7 @@ export default function HabitsPage() {
   const todayStats = dashboardData?.todayStats || [];
   const completedHabitIds = new Set(todayStats.map((log: HabitLog) => log.habitId));
 
-  useHabitRewards(completedHabitIds.size);
+  useHabitRewards(selectedDateStr, dashboardLoading ? null : completedHabitIds.size);
 
   const daysArray = useMemo(() => {
     if (filterRange === 'all') {
@@ -119,7 +119,7 @@ export default function HabitsPage() {
       }
       const earliest = allDates.sort()[0];
       const arr = [];
-      let cur = new Date(earliest);
+      let cur = parseLocalIsoDate(earliest);
       while (cur <= today) {
         arr.push(getLocalIsoDate(cur));
         cur = new Date(cur);
@@ -282,9 +282,10 @@ export default function HabitsPage() {
               completionDates.set(dateStr, l.isBadDayPlan || false);
             });
 
-            if (isCompletedToday) {
+            // The dashboard query refreshes first after a click; show it for the day it is about
+            if (isCompletedToday && daysArray.includes(selectedDateStr)) {
               const todayLog = todayStats.find((l: HabitLog) => l.habitId === habit.id);
-              completionDates.set(getLocalIsoDate(today), todayLog?.isBadDayPlan || false);
+              completionDates.set(selectedDateStr, todayLog?.isBadDayPlan || false);
             }
 
             const linkedSubject = habit.subjects?.[0]

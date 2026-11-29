@@ -1,13 +1,16 @@
 import { useEffect, useRef } from 'react';
 import confetti from 'canvas-confetti';
 
-export function useHabitRewards(completedCount: number) {
-  const prevCountRef = useRef<number>(completedCount);
+/** Celebrates habits being completed; `completedCount` is null while the day is loading. */
+export function useHabitRewards(date: string, completedCount: number | null) {
+  const previousRef = useRef<{ date: string; count: number } | null>(null);
 
   useEffect(() => {
-    const prevCount = prevCountRef.current;
+    if (completedCount === null) return;
+    const previous = previousRef.current;
 
-    if (completedCount > prevCount) {
+    // Only when a habit was just ticked, not when a finished day is opened
+    if (previous?.date === date && completedCount > previous.count) {
       if (completedCount === 2) {
         // Small burst
         confetti({
@@ -58,6 +61,6 @@ export function useHabitRewards(completedCount: number) {
         });
       }
     }
-    prevCountRef.current = completedCount;
-  }, [completedCount]);
+    previousRef.current = { date, count: completedCount };
+  }, [date, completedCount]);
 }
