@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import debounce from 'lodash/debounce';
 import type { DebouncedFunc } from 'lodash';
 
@@ -19,7 +19,7 @@ export function useDebouncedField(
 
   // The latest callback, so re-rendering the parent doesn't restart the debounce
   const onChangeRef = useRef(onChange);
-  useEffect(() => {
+  useLayoutEffect(() => {
     onChangeRef.current = onChange;
   }, [onChange]);
 
@@ -31,7 +31,8 @@ export function useDebouncedField(
     if (!isFocused.current) setValue(initialValue);
   }, [initialValue]);
 
-  useEffect(() => {
+  // Layout effect: the field must be able to report from the moment it is on screen
+  useLayoutEffect(() => {
     const report = debounce((val: string) => onChangeRef.current(val), delay);
     reportRef.current = report;
     const onVisibilityChange = () => {
