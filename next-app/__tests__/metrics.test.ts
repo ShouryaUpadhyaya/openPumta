@@ -4,6 +4,7 @@ import {
   computeFocusStreak,
   computeGoalProgress,
   computeHabitStreaks,
+  computeReviewStreaks,
 } from '@/app/stats/lib/metrics';
 
 const setZone = (tz: string, now: string) => {
@@ -31,6 +32,26 @@ describe('stats by day', () => {
       subjectLogs: [session('2026-06-10T05:10:00+05:30', 30)],
     };
     expect(computeGoalProgress([subject])[0].actual).toBe(1800);
+  });
+
+  it('keeps reviews on their own day west of UTC', () => {
+    setZone('America/New_York', '2026-06-10T09:00:00-04:00');
+    const streak = (...days: string[]) =>
+      computeReviewStreaks(days.map((d) => ({ date: `${d}T00:00:00.000Z`, rating: 4 })))
+        .currentStreak;
+    expect(streak('2026-06-10', '2026-06-09')).toBe(2);
+    expect(streak('2026-06-08')).toBe(0);
+  });
+
+  it("does not drop a streak to 0 before today's session is done", () => {
+    setZone('Asia/Kolkata', '2026-06-10T08:00:00+05:30');
+    const logs = [
+      session('2026-06-09T10:00:00+05:30', 30),
+      session('2026-06-08T10:00:00+05:30', 30),
+    ];
+    expect(computeFocusStreak([{ subjectLogs: logs }])).toBe(2);
+    expect(computeHabitStreaks([{ name: 'Read', log: logs }])[0].streak).toBe(2);
+    expect(computeFocusStreak([{ subjectLogs: logs.slice(1) }])).toBe(0);
   });
 
   it('counts a session after midnight towards the day that has not ended yet', () => {
