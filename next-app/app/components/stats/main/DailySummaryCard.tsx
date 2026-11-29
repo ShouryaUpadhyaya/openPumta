@@ -1,6 +1,7 @@
 import React, { useRef, useEffect } from 'react';
 import { Flame, BatteryWarning, BookOpen } from 'lucide-react';
 import { TimelineItem } from '@/hooks/useStats';
+import { useAuthStore } from '@/store/useAuthStore';
 
 interface DailySummaryCardProps {
   selectedDate: Date;
@@ -17,6 +18,7 @@ export default function DailySummaryCard({
   avgDailyHours,
   currentStreak,
 }: DailySummaryCardProps) {
+  const startOfDay = useAuthStore((s) => s.user?.startOfDay) || '00:00';
   const dateStr = selectedDate.toLocaleDateString('en-US', {
     weekday: 'short',
     month: 'short',
@@ -75,9 +77,15 @@ export default function DailySummaryCard({
   const grid = (() => {
     const blocks: boolean[][] = Array.from({ length: 24 }, () => Array(6).fill(false));
 
-    // We only care about the date part for matching
-    const startOfDay = new Date(selectedDate);
-    startOfDay.setHours(0, 0, 0, 0);
+    // The day runs from the start-of-day time to the same time tomorrow, so the hours before it
+    // (e.g. 00:00-05:00) are those of the next morning
+    const [year, month, day] = [
+      selectedDate.getFullYear(),
+      selectedDate.getMonth(),
+      selectedDate.getDate(),
+    ];
+    const [offsetHours, offsetMinutes] = startOfDay.split(':').map(Number);
+    const offset = offsetHours * 60 + offsetMinutes;
 
     subjectSessions.forEach((session) => {
       const sStart = new Date(session.startedAt).getTime();
@@ -85,7 +93,14 @@ export default function DailySummaryCard({
 
       for (let h = 0; h < 24; h++) {
         for (let m = 0; m < 6; m++) {
-          const blockStart = new Date(startOfDay).getTime() + h * 3600000 + m * 600000;
+          const isNextMorning = h * 60 + m * 10 < offset;
+          const blockStart = new Date(
+            year,
+            month,
+            day + (isNextMorning ? 1 : 0),
+            h,
+            m * 10,
+          ).getTime();
           const blockEnd = blockStart + 600000;
 
           if (sStart < blockEnd && sEnd > blockStart) {
