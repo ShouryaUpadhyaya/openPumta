@@ -15,7 +15,7 @@ export default function RatingHeatmap({
     const map = new Map<string, number>();
     (history || []).forEach((h) => {
       if (h.rating > 0) {
-        map.set(getLocalIsoDate(new Date(h.date)), h.rating);
+        map.set(h.date.slice(0, 10), h.rating);
       }
     });
     return map;

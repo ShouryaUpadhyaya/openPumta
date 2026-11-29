@@ -1,15 +1,24 @@
 import React, { useMemo } from 'react';
-import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
+import {
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ResponsiveContainer,
+  CartesianGrid,
+} from 'recharts';
+import { parseLocalIsoDate } from '@/lib/utils';
 
 export default function MoodTrendsChart({ history }: { history: any[] }) {
   const data = useMemo(() => {
     if (!history?.length) return [];
-    
+
     // Sort chronological
     const sorted = [...history]
-      .filter(h => h.rating > 0)
+      .filter((h) => h.rating > 0)
       .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-      
+
     // Calculate a 7-day moving average to smooth the line
     return sorted.map((entry, idx) => {
       let sum = 0;
@@ -19,9 +28,11 @@ export default function MoodTrendsChart({ history }: { history: any[] }) {
         count++;
       }
       return {
-        date: new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(new Date(entry.date)),
+        date: new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(
+          parseLocalIsoDate(entry.date.slice(0, 10)),
+        ),
         rating: entry.rating,
-        movingAvg: Math.round((sum / count) * 10) / 10
+        movingAvg: Math.round((sum / count) * 10) / 10,
       };
     });
   }, [history]);
@@ -40,16 +51,56 @@ export default function MoodTrendsChart({ history }: { history: any[] }) {
                 <stop offset="95%" stopColor="#eab308" stopOpacity={0} />
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="currentColor" className="opacity-10" />
-            <XAxis dataKey="date" tick={{ fontSize: 12 }} stroke="currentColor" className="text-muted-foreground" tickLine={false} axisLine={false} minTickGap={30} />
-            <YAxis domain={[1, 5]} ticks={[1, 2, 3, 4, 5]} tick={{ fontSize: 12 }} stroke="currentColor" className="text-muted-foreground" tickLine={false} axisLine={false} />
-            <Tooltip 
-              contentStyle={{ backgroundColor: 'hsl(var(--card))', borderColor: 'hsl(var(--border))', borderRadius: '8px' }}
+            <CartesianGrid
+              strokeDasharray="3 3"
+              vertical={false}
+              stroke="currentColor"
+              className="opacity-10"
+            />
+            <XAxis
+              dataKey="date"
+              tick={{ fontSize: 12 }}
+              stroke="currentColor"
+              className="text-muted-foreground"
+              tickLine={false}
+              axisLine={false}
+              minTickGap={30}
+            />
+            <YAxis
+              domain={[1, 5]}
+              ticks={[1, 2, 3, 4, 5]}
+              tick={{ fontSize: 12 }}
+              stroke="currentColor"
+              className="text-muted-foreground"
+              tickLine={false}
+              axisLine={false}
+            />
+            <Tooltip
+              contentStyle={{
+                backgroundColor: 'hsl(var(--card))',
+                borderColor: 'hsl(var(--border))',
+                borderRadius: '8px',
+              }}
               itemStyle={{ color: 'hsl(var(--foreground))' }}
               labelStyle={{ color: 'hsl(var(--muted-foreground))', marginBottom: '4px' }}
             />
-            <Area type="monotone" dataKey="movingAvg" name="7-Day Avg" stroke="#eab308" strokeWidth={3} fill="url(#colorMood)" />
-            <Area type="monotone" dataKey="rating" name="Daily Rating" stroke="#eab308" strokeOpacity={0.3} strokeWidth={1} fill="none" />
+            <Area
+              type="monotone"
+              dataKey="movingAvg"
+              name="7-Day Avg"
+              stroke="#eab308"
+              strokeWidth={3}
+              fill="url(#colorMood)"
+            />
+            <Area
+              type="monotone"
+              dataKey="rating"
+              name="Daily Rating"
+              stroke="#eab308"
+              strokeOpacity={0.3}
+              strokeWidth={1}
+              fill="none"
+            />
           </AreaChart>
         </ResponsiveContainer>
       </div>

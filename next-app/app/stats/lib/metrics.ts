@@ -654,6 +654,10 @@ export function computeAllMetricsBundle(
 // BLOCKNOTE REVIEW ANALYTICS
 // ═══════════════════════════════════════════════════════════════════════════════
 
+// The server sends a review's calendar day as UTC midnight; as a local time that would be the
+// day before west of UTC, so only the date part is used
+const reviewDay = (review: { date: string }) => review.date.slice(0, 10);
+
 export function extractCheckboxes(content: any): { text: string; checked: boolean }[] {
   if (!content) return [];
 
@@ -749,7 +753,7 @@ export function computeCheckboxAnalytics(history: any[]) {
       entry.totalDaysPresent++;
       if (checked) {
         entry.completedDays++;
-        entry.daysCheckedSet.add(getLocalIsoDate(new Date(day.date)));
+        entry.daysCheckedSet.add(reviewDay(day));
       }
     });
   });
@@ -865,7 +869,7 @@ export function computeReviewStreaks(history: any[]) {
         // Old BlockNote format: length > 0
         return h.content.length > 0;
       })
-      .map((h) => getLocalIsoDate(new Date(h.date))),
+      .map(reviewDay),
   );
 
   let currentStreak = 0;
