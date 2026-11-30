@@ -6,6 +6,7 @@ import api from '@/lib/api';
 import { invalidateSubjectTimerQueries } from '@/lib/queryClient';
 import { getStartOfDay, getEndOfDay } from '@/lib/dateUtils';
 import { useAuthStore } from '@/store/useAuthStore';
+import { syncAcrossTabs } from '@/store/syncAcrossTabs';
 
 // Close the subject's open log. The day window lets the server auto-complete linked habits
 // against the user's start-of-day instead of server midnight.
@@ -28,7 +29,16 @@ const isNotFound = (error: unknown) =>
 // ignored: the engine asks for a due transition on each tick, and buttons get double-clicked.
 let busy: Promise<void> | null = null;
 const exclusively = (action: () => Promise<void>): Promise<void> => {
-  busy ??= action().finally(() => {
+  // Other tabs run the same timer: take turns, and start from what the previous tab saved
+  const takeTurn = async () => {
+    await useTimerStore.persist.rehydrate();
+    await action();
+  };
+  const start = async () => {
+    if (navigator.locks) await navigator.locks.request('timer-storage', takeTurn);
+    else await takeTurn();
+  };
+  busy ??= start().finally(() => {
     busy = null;
   });
   return busy;
@@ -171,6 +181,11 @@ export const useTimerStore = create<TimerState>()(
     },
   ),
 );
+
+syncAcrossTabs(useTimerStore, (state, previous) => {
+  // A session was started or ended in the other tab, so today's totals changed
+  if (state.phaseStartedAt !== previous.phaseStartedAt) invalidateSubjectTimerQueries();
+});
 
 const isDue = () => {
   const { phaseStartedAt, durationMs } = useTimerStore.getState();

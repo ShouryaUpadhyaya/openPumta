@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { syncAcrossTabs } from './syncAcrossTabs';
 
 interface StopwatchState {
   /** Epoch ms when the current run began; null while paused/idle. */
@@ -52,6 +53,8 @@ export const useStopwatchStore = create<StopwatchState>()(
     },
   ),
 );
+
+syncAcrossTabs(useStopwatchStore);
 
 /** Pure helper so components/tests can derive elapsed time from a given "now". */
 export const getElapsedMs = (s: Pick<StopwatchState, 'startedAt' | 'accumulatedMs'>, now: number) =>
