@@ -27,17 +27,28 @@ interface AuthState {
 const PERSISTED_CACHE_KEY = 'REACT_QUERY_OFFLINE_CACHE';
 const CACHE_OWNER_KEY = 'REACT_QUERY_CACHE_OWNER';
 
+const dropQueries = (userId: number | null) => {
+  if (userId === null) {
+    queryClient.clear();
+    return;
+  }
+  // Queries on screen must load again for this user. clear() would only cut them loose, leaving
+  // a page that asked for its data before the account was known loading forever.
+  queryClient.removeQueries({ type: 'inactive' });
+  queryClient.resetQueries();
+};
+
 // Query keys aren't user-scoped, so a cache filled by one account (e.g. the guest created on
 // /login) would be served to the next one as fresh data. Drop it whenever the user changes.
 const claimQueryCache = (userId: number | null) => {
   try {
     const owner = userId === null ? '' : String(userId);
     if (localStorage.getItem(CACHE_OWNER_KEY) === owner) return;
-    queryClient.clear();
+    dropQueries(userId);
     localStorage.removeItem(PERSISTED_CACHE_KEY);
     localStorage.setItem(CACHE_OWNER_KEY, owner);
   } catch {
-    queryClient.clear();
+    dropQueries(userId);
   }
 };
 
