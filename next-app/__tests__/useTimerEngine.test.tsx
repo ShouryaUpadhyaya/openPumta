@@ -83,4 +83,31 @@ describe('useTimerEngine post-action nudge', () => {
       }),
     );
   });
+
+  it('does not announce or end the session a second time from a clock on the page', () => {
+    vi.mocked(useAuthStore).mockReturnValue({ user: { isGuest: false } } as any);
+    const state = {
+      running: true,
+      phase: 'work',
+      mode: 'pomodoro',
+      phaseStartedAt: Date.now(),
+      durationMs: 1000,
+      settings: { notificationsEnabled: true, autoStartBreaks: true },
+      endWork: vi.fn(),
+      completeBreak: vi.fn(),
+    };
+    vi.mocked(useTimerStore).mockImplementation((selector: any) => selector(state));
+
+    const { result } = renderHook(() => useTimerEngine({ displayOnly: true }));
+    act(() => {
+      vi.advanceTimersByTime(10); // hydration
+    });
+    act(() => {
+      vi.advanceTimersByTime(1100);
+    });
+
+    expect(result.current.elapsedMs).toBeGreaterThanOrEqual(1000);
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(state.endWork).not.toHaveBeenCalled();
+  });
 });

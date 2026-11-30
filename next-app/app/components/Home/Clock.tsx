@@ -10,7 +10,7 @@ import ClockDialogBox from '../ClockDialogBox';
 
 function Clock() {
   const store = useTimerStore();
-  const { remainingMs, progress, phase, mode } = useTimerEngine();
+  const { remainingMs, progress, phase, mode } = useTimerEngine({ displayOnly: true });
 
   const isOverflow = remainingMs < 0;
   const displayMs = Math.abs(remainingMs);

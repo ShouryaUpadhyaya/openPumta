@@ -21,7 +21,9 @@ import { TimerModeToggle } from '../components/pomodoro/TimerModeToggle';
 function PomodoroPage() {
   const { data: Subjects = [], isLoading } = useSubjects();
   const store = useTimerStore();
-  const { remainingMs, elapsedMs, progress, phase, mode, activeSubjectId } = useTimerEngine();
+  const { remainingMs, elapsedMs, progress, phase, mode, activeSubjectId } = useTimerEngine({
+    displayOnly: true,
+  });
   const { user, lifetimeFocusMs } = useAuthStore();
 
   const runningSubject = Subjects.find((subject) => subject.id === activeSubjectId);

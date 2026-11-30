@@ -4,7 +4,12 @@ import { useAuthStore } from '@/store/useAuthStore';
 import { useShallow } from 'zustand/react/shallow';
 import { toast } from 'sonner';
 
-export function useTimerEngine() {
+/**
+ * Drives the timer: counts, announces a finished session and moves on to the next phase.
+ * TimerManager runs it for the whole app; clocks only read the time and pass `displayOnly`, so a
+ * finished session isn't announced once per clock on the page.
+ */
+export function useTimerEngine({ displayOnly = false }: { displayOnly?: boolean } = {}) {
   const [hasHydrated, setHasHydrated] = useState(false);
   const { user } = useAuthStore();
 
@@ -69,7 +74,7 @@ export function useTimerEngine() {
   }, [phase, endWork, completeBreak]);
 
   const checkCompletion = useCallback(() => {
-    if (mode !== 'pomodoro' || phase === 'idle' || !phaseStartedAt) return;
+    if (displayOnly || mode !== 'pomodoro' || phase === 'idle' || !phaseStartedAt) return;
 
     const now = Date.now();
     const currentElapsed = now - phaseStartedAt;
@@ -112,7 +117,7 @@ export function useTimerEngine() {
         handleTransition();
       }
     }
-  }, [mode, phase, phaseStartedAt, durationMs, settings, handleTransition, user]);
+  }, [displayOnly, mode, phase, phaseStartedAt, durationMs, settings, handleTransition, user]);
 
   // Main tick loop
   useEffect(() => {
