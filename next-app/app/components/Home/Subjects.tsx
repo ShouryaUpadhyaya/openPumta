@@ -1,5 +1,5 @@
 'use client';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Subject } from './Subjects/columns';
 import { useSubjects } from '@/hooks/useSubjects';
 import { useHabits } from '@/hooks/useHabits';
@@ -18,6 +18,15 @@ function Subjects() {
   const isLoading = subjectsLoading || authLoading;
 
   const activeSubjects = Subjects.filter((s: Subject) => !s.deleted && !s.isDeleted);
+
+  // Redraw every second while a session runs, so its time and the total keep counting
+  const isRunning = activeSubjects.some((s) => s.subjectLogs?.some((log) => !log.endedAt));
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (!isRunning) return;
+    const interval = setInterval(() => setTick((t) => t + 1), 1000);
+    return () => clearInterval(interval);
+  }, [isRunning]);
 
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [editingSubject, setEditingSubject] = useState<Subject | null>(null);
