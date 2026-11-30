@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
+import { invalidateHabitQueries } from '@/lib/queryClient';
 
 export type HabitDifficulty = 'HIGH' | 'MID' | 'LOW';
 
@@ -73,9 +74,7 @@ export const useCreateHabit = () => {
       return data.data; // ApiResponse.data
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['habits'] });
-      queryClient.invalidateQueries({ queryKey: ['habitDashboard'] });
-      queryClient.invalidateQueries({ queryKey: ['notificationSettings'] });
+      invalidateHabitQueries(queryClient);
     },
   });
 };
@@ -146,9 +145,7 @@ export const useToggleHabitCompletion = () => {
       return data.data; // { completed: boolean }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['habitDashboard'] });
-      queryClient.invalidateQueries({ queryKey: ['habits'] });
-      queryClient.invalidateQueries({ queryKey: ['habitsWithLogs'] }); // keep heatmap in sync as this is needed - krish
+      invalidateHabitQueries(queryClient);
     },
   });
 };
@@ -162,8 +159,7 @@ export const useDeleteHabit = () => {
       return data.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['habits'] });
-      queryClient.invalidateQueries({ queryKey: ['habitDashboard'] });
+      invalidateHabitQueries(queryClient);
     },
   });
 };
@@ -203,10 +199,7 @@ export const useUpdateHabit = () => {
       return data.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['habits'] });
-      queryClient.invalidateQueries({ queryKey: ['habitDashboard'] });
-      queryClient.invalidateQueries({ queryKey: ['habitsWithLogs'] });
-      queryClient.invalidateQueries({ queryKey: ['notificationSettings'] });
+      invalidateHabitQueries(queryClient);
     },
   });
 };
@@ -232,10 +225,7 @@ export const useRestoreHabit = () => {
       return data.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['habits'] });
-      queryClient.invalidateQueries({ queryKey: ['habitDashboard'] });
-      queryClient.invalidateQueries({ queryKey: ['habitsWithLogs'] });
-      queryClient.invalidateQueries({ queryKey: ['archivedHabits'] });
+      invalidateHabitQueries(queryClient);
     },
   });
 };
