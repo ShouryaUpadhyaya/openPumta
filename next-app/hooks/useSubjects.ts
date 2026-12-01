@@ -27,6 +27,7 @@ export interface Subject {
 }
 
 import { useAuthStore } from '@/store/useAuthStore';
+import { useTimerStore } from '@/store/useTimerStore';
 import { getStartOfDay, getEndOfDay } from '@/lib/dateUtils';
 
 export const useSubjects = () => {
@@ -107,6 +108,8 @@ export const useDeleteSubject = () => {
 
   return useMutation({
     mutationFn: async (id: number) => {
+      // The server refuses to end the session of an archived subject, so end it first
+      await useTimerStore.getState().dropSubject(id);
       const { data } = await api.delete(`/subject/${id}`);
       return data.data;
     },

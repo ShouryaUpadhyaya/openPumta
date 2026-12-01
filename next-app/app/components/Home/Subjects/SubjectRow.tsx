@@ -31,12 +31,9 @@ export function SubjectRow({ subject, onEdit }: SubjectRowProps) {
   const [isDeleteOpen, setIsDeleteOpen] = React.useState(false);
 
   const handlePlayClick = async () => {
-    try {
-      await startWork(subject.id);
-      if (phase !== 'work') router.push('/pomodoro');
-    } catch (error) {
-      console.error('Failed to start timer:', error);
-    }
+    await startWork(subject.id);
+    // Stay here if the timer could not be started; the error is already shown
+    if (phase !== 'work' && useTimerStore.getState().phase === 'work') router.push('/pomodoro');
   };
 
   const handleDelete = () => {

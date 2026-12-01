@@ -94,6 +94,8 @@ interface TimerState {
   endWork: (manual?: boolean) => Promise<void>;
   completeBreak: () => Promise<void>;
   skipBreak: () => Promise<void>;
+  /** Ends the subject's session, if any, and stops offering it (it is being archived). */
+  dropSubject: (subjectId: number) => Promise<void>;
   reset: () => void;
 }
 
@@ -163,6 +165,13 @@ export const useTimerStore = create<TimerState>()(
         }),
 
       skipBreak: () => run('skip break', finishBreak),
+
+      dropSubject: async (subjectId) => {
+        if (get().activeSubjectId !== subjectId) return;
+        if (get().phase === 'work') await get().endWork(true);
+        // No break either: it would lead back into this subject
+        set({ ...STOPPED, activeSubjectId: null });
+      },
 
       reset: () => {
         const state = get();

@@ -110,6 +110,17 @@ describe('timer store', () => {
     expect(store.getState()).toMatchObject({ phase: 'idle', running: false });
   });
 
+  it('ends the session of a subject that is being archived', async () => {
+    const { store, patches } = await load();
+    store.setState(working(5 * MIN));
+    await store.getState().dropSubject(8);
+    expect(store.getState().phase).toBe('work');
+
+    await store.getState().dropSubject(7);
+    expect(patches().map((c) => c[0])).toEqual(['/subject/7/endTimer']);
+    expect(store.getState()).toMatchObject({ phase: 'idle', activeSubjectId: null });
+  });
+
   it('uses the day the session ended on for linked habits', async () => {
     const { store, patches } = await load();
     vi.setSystemTime(new Date(2026, 5, 11, 9)); // laptop woke up the next morning
