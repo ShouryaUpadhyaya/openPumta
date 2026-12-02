@@ -4,11 +4,11 @@ import React, { useMemo, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import type { Persister } from '@tanstack/react-query-persist-client';
-import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister';
 import { TimerManager } from './pomodoro/TimerManager';
 import { toast } from 'sonner';
 
 import { queryClient } from '@/lib/queryClient';
+import { createCachePersister, shouldPersistQuery } from '@/lib/queryPersister';
 
 const noopPersister: Persister = {
   persistClient: async () => undefined,
@@ -19,9 +19,7 @@ const noopPersister: Persister = {
 export default function Providers({ children }: { children: React.ReactNode }) {
   const persister = useMemo(() => {
     if (typeof window === 'undefined') return null;
-    return createSyncStoragePersister({
-      storage: window.localStorage,
-    });
+    return createCachePersister(window.localStorage);
   }, []);
 
   return (
@@ -30,6 +28,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
       persistOptions={{
         persister: persister || noopPersister,
         maxAge: 1000 * 60 * 60 * 24, // 24 hours
+        dehydrateOptions: { shouldDehydrateQuery: shouldPersistQuery },
       }}
     >
       <TimerManager />
