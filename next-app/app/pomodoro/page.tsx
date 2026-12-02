@@ -12,6 +12,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { Settings2 } from 'lucide-react';
 import ClockDialogBox from '../components/ClockDialogBox';
 import { useSubjects } from '@/hooks/useSubjects';
+import { useDayStart } from '@/hooks/useToday';
 import { useAuthStore } from '@/store/useAuthStore';
 import { AvatarDisplay } from '../components/pomodoro/AvatarDisplay';
 import { AvatarSelectionDialog } from '../components/pomodoro/AvatarSelectionDialog';
@@ -25,6 +26,7 @@ function PomodoroPage() {
     displayOnly: true,
   });
   const { user, lifetimeFocusMs } = useAuthStore();
+  const startOfToday = useDayStart().getTime();
 
   const runningSubject = Subjects.find((subject) => subject.id === activeSubjectId);
 
@@ -68,8 +70,6 @@ function PomodoroPage() {
   const displayMs = Math.abs(remainingMs);
   const displayTime = ConvertSecsToTimer({ workSecs: Math.floor(displayMs / 1000) });
 
-  const now = new Date();
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const activeWorkSecs = phase === 'work' ? Math.floor(elapsedMs / 1000) : 0;
   const currentFocusMs = lifetimeFocusMs + activeWorkSecs * 1000;
   const activeAvatar = (user?.activeAvatar as AvatarSet) || 'warrior';
