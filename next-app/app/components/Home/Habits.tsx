@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { CheckCircle, ChevronLeft, ChevronRight } from 'lucide-react';
 import { getLocalIsoDate } from '@/lib/utils';
 import { useHabitDashboard, Habit } from '@/hooks/useHabits';
+import { useSelectedDate } from '@/hooks/useToday';
 import { useSubjects } from '@/hooks/useSubjects';
 import { HabitSkeleton } from './Habits/HabitSkeleton';
 import { AddHabitDialog } from './Habits/AddHabitDialog';
@@ -17,7 +18,7 @@ export default function Habits({
   passedDate?: Date;
   hideDatePicker?: boolean;
 } = {}) {
-  const [internalDate, setInternalDate] = useState(new Date());
+  const [internalDate, setInternalDate] = useSelectedDate();
   const selectedDate = passedDate || internalDate;
   const setSelectedDate = passedDate ? () => {} : setInternalDate;
   const selectedDateStr = getLocalIsoDate(selectedDate);

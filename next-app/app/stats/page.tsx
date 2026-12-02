@@ -10,6 +10,7 @@ import {
   useTodosAll,
 } from '@/hooks/useStats';
 
+import { useSelectedDate } from '@/hooks/useToday';
 import MainDashboardContainer from '../components/stats/MainDashboardContainer';
 import DeepDiveContainer from '../components/stats/DeepDiveContainer';
 import ManageLogsDialog from '../components/stats/ManageLogsDialog';
@@ -19,7 +20,7 @@ import { BarChart3, ChevronDown, ChevronUp } from 'lucide-react';
 import { getLocalIsoDate } from '@/lib/utils';
 
 export default function StatsPage() {
-  const [selectedDate, setSelectedDate] = useState(new Date());
+  const [selectedDate, setSelectedDate] = useSelectedDate();
   const [showDeepDive, setShowDeepDive] = useState(false);
 
   const selectedDateStr = getLocalIsoDate(selectedDate);

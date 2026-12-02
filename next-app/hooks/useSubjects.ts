@@ -29,16 +29,17 @@ export interface Subject {
 import { useAuthStore } from '@/store/useAuthStore';
 import { useTimerStore } from '@/store/useTimerStore';
 import { getStartOfDay, getEndOfDay } from '@/lib/dateUtils';
+import { useDayStart } from './useToday';
 
 export const useSubjects = () => {
   const { user, loading: authLoading } = useAuthStore();
   const startOfDayOffset = user?.startOfDay || '00:00';
 
-  const from = getStartOfDay(startOfDayOffset);
-  const to = getEndOfDay(startOfDayOffset);
+  const from = useDayStart();
+  const to = getEndOfDay(startOfDayOffset, from);
 
   return useQuery<Subject[]>({
-    queryKey: ['subjects', startOfDayOffset],
+    queryKey: ['subjects', from.toISOString()],
     queryFn: async () => {
       const { data } = await api.get(
         `/subject/stats?from=${from.toISOString()}&to=${to.toISOString()}`,

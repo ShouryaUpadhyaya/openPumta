@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
-import { getLocalIsoDate } from '@/lib/utils';
 
 export interface TimelineItem {
   id: string;
@@ -12,16 +11,18 @@ export interface TimelineItem {
 }
 
 import { useAuthStore } from '@/store/useAuthStore';
-import { getStartOfDay, getEndOfDay, getDayWindow } from '@/lib/dateUtils';
+import { getEndOfDay, getDayWindow } from '@/lib/dateUtils';
+import { useDayStart } from './useToday';
 
 export const useDailyTimeline = (date?: string) => {
   const { user } = useAuthStore();
   const startOfDayOffset = user?.startOfDay || '00:00';
 
+  useDayStart(); // re-render when a new day starts: "today" is then another window
   const { from, to } = getDayWindow(startOfDayOffset, date);
 
   return useQuery<TimelineItem[]>({
-    queryKey: ['timeline', date, startOfDayOffset],
+    queryKey: ['timeline', date, from.toISOString()],
     queryFn: async () => {
       const { data } = await api.get(`/stats/timeline`, {
         params: { date, from: from.toISOString(), to: to.toISOString() },
@@ -34,11 +35,11 @@ export const useDailyTimeline = (date?: string) => {
 export const useDashboardStats = () => {
   const { user } = useAuthStore();
   const startOfDayOffset = user?.startOfDay || '00:00';
-  const from = getStartOfDay(startOfDayOffset);
-  const to = getEndOfDay(startOfDayOffset);
+  const from = useDayStart();
+  const to = getEndOfDay(startOfDayOffset, from);
 
   return useQuery({
-    queryKey: ['dashboardStats', startOfDayOffset],
+    queryKey: ['dashboardStats', from.toISOString()],
     queryFn: async () => {
       const { data } = await api.get(`/stats/dashboard`, {
         params: { from: from.toISOString(), to: to.toISOString() },
@@ -54,13 +55,13 @@ export const useSubjectsWithLogs = () => {
   const { user } = useAuthStore();
   const startOfDayOffset = user?.startOfDay || '00:00';
 
-  const to = getEndOfDay(startOfDayOffset);
-  const fromDate = new Date();
-  fromDate.setDate(fromDate.getDate() - 21);
-  const from = getStartOfDay(startOfDayOffset, fromDate);
+  const dayStart = useDayStart();
+  const to = getEndOfDay(startOfDayOffset, dayStart);
+  const from = new Date(dayStart);
+  from.setDate(from.getDate() - 21);
 
   return useQuery({
-    queryKey: ['subjectsWithLogs21', startOfDayOffset],
+    queryKey: ['subjectsWithLogs21', from.toISOString()],
     queryFn: async () => {
       const { data } = await api.get(
         `/subject/stats?from=${from.toISOString()}&to=${to.toISOString()}`,
@@ -91,15 +92,11 @@ export const useTodosAll = () => {
 };
 
 export const useHabitsWithLogs21 = () => {
-  const { user } = useAuthStore();
-  const startOfDayOffset = user?.startOfDay || '00:00';
-
-  const fromDate = new Date();
-  fromDate.setDate(fromDate.getDate() - 21);
-  const from = getStartOfDay(startOfDayOffset, fromDate);
+  const from = new Date(useDayStart());
+  from.setDate(from.getDate() - 21);
 
   return useQuery({
-    queryKey: ['habitsWithLogs', getLocalIsoDate(from), startOfDayOffset],
+    queryKey: ['habitsWithLogs', from.toISOString()],
     queryFn: async () => {
       const { data } = await api.get(`/habits/logs`, {
         params: { from: from.toISOString() },
