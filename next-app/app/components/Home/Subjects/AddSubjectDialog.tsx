@@ -75,12 +75,22 @@ export function AddSubjectDialog({ habits, empty }: AddSubjectDialogProps) {
       setColor('#f97316');
 
       setSelectedHabits([]);
+      setTypedName('');
+      setMinutesValue('0');
+      setSecondsValue('0');
+      setShowArchived(false);
     }
   }, [isOpen]);
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!user) return;
+
+    const name = typedName.trim();
+    if (!name) {
+      toast.error('Please enter a subject name');
+      return;
+    }
 
     const formData = new FormData(e.currentTarget);
     const hours = Number(formData.get('hours')) || 0;
@@ -89,7 +99,7 @@ export function AddSubjectDialog({ habits, empty }: AddSubjectDialogProps) {
     const goalWorkSecs = hours * 3600 + minutes * 60 + seconds;
 
     createSubject.mutate(
-      { name: typedName, goalWorkSecs, color, habits: selectedHabits },
+      { name, goalWorkSecs, color, habits: selectedHabits },
       {
         onSuccess: (data: { restored?: boolean; name?: string }) => {
           setIsOpen(false);

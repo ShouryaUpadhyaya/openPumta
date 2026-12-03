@@ -15,6 +15,7 @@ import { Subject } from './columns';
 import { ConvertSecsToTimer } from '@/lib/utils';
 import { ColorPicker } from './ColorPicker';
 import { HabitSelector } from './HabitSelector';
+import { toast } from 'sonner';
 
 interface EditSubjectDialogProps {
   subject: Subject | null;
@@ -46,20 +47,21 @@ export function EditSubjectDialog({
     e.preventDefault();
     if (!subject) return;
     const formData = new FormData(e.currentTarget);
-    const name = formData.get('name') as string;
+    const name = (formData.get('name') as string).trim();
+    if (!name) {
+      toast.error('Please enter a subject name');
+      return;
+    }
     const hours = Number(formData.get('hours')) || 0;
     const minutes = Number(formData.get('minutes')) || 0;
     const seconds = Number(formData.get('seconds')) || 0;
     const goalWorkSecs = hours * 3600 + minutes * 60 + seconds;
 
-    updateSubjectMutation.mutate({
-      id: subject.id,
-      name,
-      goalWorkSecs,
-      color,
-      habits: selectedHabits,
-    });
-    onOpenChange(false);
+    // Stay open if saving fails, so the changes aren't lost
+    updateSubjectMutation.mutate(
+      { id: subject.id, name, goalWorkSecs, color, habits: selectedHabits },
+      { onSuccess: () => onOpenChange(false) },
+    );
   };
 
   return (
