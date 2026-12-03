@@ -48,7 +48,7 @@ export function computeGoalProgress(subjects: any[]) {
     .filter((s: any) => s.goalWorkSecs > 0)
     .map((s: any) => {
       const todaySecs = (s.subjectLogs || [])
-        .filter((l: any) => l.endedAt && l.startedAt.slice(0, 10) === today)
+        .filter((l: any) => l.endedAt && getLocalIsoDate(new Date(l.startedAt)) === today)
         .reduce((sum: number, l: any) => {
           return (
             sum +

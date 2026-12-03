@@ -24,7 +24,7 @@ import ReviewInsightsPanel from './main/ReviewInsightsPanel';
 import TasksProgressRing from './main/TasksProgressRing';
 import GoalRealityBars from './deep-dive/GoalRealityBars';
 import AdvancedPeriodTrends from './deep-dive/AdvancedPeriodTrends';
-import { getLocalIsoDate } from '@/lib/utils';
+import { getLocalIsoDate, parseLocalIsoDate } from '@/lib/utils';
 
 interface MainDashboardContainerProps {
   selectedDate: Date;
@@ -48,8 +48,6 @@ export default function MainDashboardContainer({
   todos,
   habitsData,
 }: MainDashboardContainerProps) {
-  console.log('focus Logs: ', focusLogs);
-
   const store = useTimerStore();
   const [localNow, setLocalNow] = useState(() => Date.now());
 
@@ -118,7 +116,7 @@ export default function MainDashboardContainer({
     subjects.forEach((s) => {
       (s.subjectLogs || []).forEach((log) => {
         if (!log.endedAt) return;
-        const dStr = log.startedAt.toString().split('T')[0];
+        const dStr = getLocalIsoDate(new Date(log.startedAt));
         const dur =
           (new Date(log.endedAt).getTime() - new Date(log.startedAt).getTime()) / 1000 / 3600; // hours
         if (!map.has(dStr)) map.set(dStr, {});
@@ -261,9 +259,8 @@ export default function MainDashboardContainer({
   // C9: Tasks Progress Ring
   const taskStats = useMemo(() => {
     const dStr = getLocalIsoDate(selectedDate);
-    const todayTodos = todos.filter(
-      (t) => t.dueDate?.toString().startsWith(dStr) || t.createdAt?.toString().startsWith(dStr),
-    );
+    const isOnDay = (at?: string | Date | null) => !!at && getLocalIsoDate(new Date(at)) === dStr;
+    const todayTodos = todos.filter((t) => isOnDay(t.dueDate) || isOnDay(t.createdAt));
     return {
       done: todayTodos.filter((t) => t.status === 'DONE').length,
       pending: todayTodos.filter((t) => t.status === 'PENDING').length,
@@ -307,7 +304,7 @@ export default function MainDashboardContainer({
         <FocusStackedBar
           data={stackedBarData}
           subjects={subjects.map((s) => ({ name: s.name, color: s.color }))}
-          onBarClick={(dateStr) => onSelectDate(new Date(dateStr))}
+          onBarClick={(dateStr) => onSelectDate(parseLocalIsoDate(dateStr))}
         />
       </div>
 

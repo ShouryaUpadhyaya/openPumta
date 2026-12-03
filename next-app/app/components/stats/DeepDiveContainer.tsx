@@ -65,11 +65,13 @@ export default function DeepDiveContainer({
     const habitMap = new Map<string, { total: number; done: number }>();
     habitsData.forEach((h) => {
       const logs = new Set(
-        (h.log || []).filter((l) => !l.deleted).map((l) => l.startedAt.toString().split('T')[0]),
+        (h.log || []).filter((l) => !l.deleted).map((l) => getLocalIsoDate(new Date(l.startedAt))),
       );
       // We assume every habit is due every day for simple correlation
       for (let i = 0; i < 30; i++) {
-        const testD = new Date(d.getTime() + i * 86400000).toISOString().split('T')[0];
+        const testDate = new Date(d);
+        testDate.setDate(testDate.getDate() + i);
+        const testD = getLocalIsoDate(testDate);
         if (!habitMap.has(testD)) habitMap.set(testD, { total: 0, done: 0 });
         const val = habitMap.get(testD)!;
         val.total++;
