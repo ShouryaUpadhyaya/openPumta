@@ -32,10 +32,13 @@ export function AccountPreferences() {
           </div>
           <TimePicker
             value={user?.startOfDay || '05:00'}
-            onChange={(val) => {
-              if (val) {
-                useAuthStore.getState().updateUserPreferences({ startOfDay: val });
+            onChange={async (val) => {
+              if (!val) return;
+              try {
+                await useAuthStore.getState().updateUserPreferences({ startOfDay: val });
                 toast.success('Start of day updated to ' + val);
+              } catch {
+                // the api client already shows the error
               }
             }}
           />

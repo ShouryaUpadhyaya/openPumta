@@ -54,6 +54,7 @@ export default function Home() {
                         width={100}
                         height={100}
                         src={user.avatarUrl}
+                        unoptimized // users can link an avatar from any site
                         alt="Avatar"
                         className="h-full w-full rounded-full object-cover"
                       />
