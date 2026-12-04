@@ -10,7 +10,6 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { HabitDifficulty } from '@/hooks/useHabits';
-import { getLocalIsoDate } from '@/lib/utils';
 import { DIFFICULTY_OPTIONS } from './constants';
 import { ConfirmDeleteDialog } from '@/components/ui/confirm-delete-dialog';
 
@@ -22,6 +21,7 @@ interface HabitHeatmapCardProps {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   linkedSubject?: any;
   daysArray: string[];
+  todayStr: string;
   gridCols: string;
   filterRange: number | 'all';
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -38,6 +38,7 @@ export function HabitHeatmapCard({
   completionDates,
   linkedSubject,
   daysArray,
+  todayStr,
   gridCols,
   filterRange,
   onEdit,
@@ -187,7 +188,7 @@ export function HabitHeatmapCard({
           {daysArray.map((dateStr, i) => {
             const done = completionDates.has(dateStr);
             const isBadDayPlan = done ? completionDates.get(dateStr) : false;
-            const isToday = dateStr === getLocalIsoDate(new Date());
+            const isToday = dateStr === todayStr;
             const isSelected = dateStr === selectedDateStr;
             return (
               <div

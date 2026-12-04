@@ -4,6 +4,7 @@ import type { ToDo } from '@/types/todo';
 import type { Habit } from '@/types/habit';
 import type { DailyRating } from '@/types/rating';
 import { TimelineItem } from '@/hooks/useStats';
+import { useDayOf } from '@/hooks/useToday';
 import { useTimerStore } from '@/store/useTimerStore';
 import {
   computeFocusTrend,
@@ -49,6 +50,7 @@ export default function MainDashboardContainer({
   habitsData,
 }: MainDashboardContainerProps) {
   const store = useTimerStore();
+  const dayOf = useDayOf();
   const [localNow, setLocalNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -60,7 +62,7 @@ export default function MainDashboardContainer({
 
   const activeTimelineItem = useMemo(() => {
     if (store.phase === 'work' && store.running && store.activeSubjectId && store.phaseStartedAt) {
-      const isToday = getLocalIsoDate(new Date()) === getLocalIsoDate(selectedDate);
+      const isToday = dayOf(new Date()) === getLocalIsoDate(selectedDate);
       if (!isToday) return null;
 
       const subject = subjects.find((s) => s.id === store.activeSubjectId);
@@ -82,6 +84,7 @@ export default function MainDashboardContainer({
     localNow,
     selectedDate,
     subjects,
+    dayOf,
   ]);
 
   const augmentedTimeline = useMemo(() => {
@@ -93,7 +96,7 @@ export default function MainDashboardContainer({
 
   const augmentedFocusLogs = useMemo(() => {
     if (!activeTimelineItem) return focusLogs;
-    const activeDateIso = getLocalIsoDate(new Date(activeTimelineItem.startedAt));
+    const activeDateIso = dayOf(activeTimelineItem.startedAt);
 
     const existing = focusLogs.find((l) => l.date === activeDateIso);
     const others = focusLogs.filter((l) => l.date !== activeDateIso);
@@ -105,10 +108,10 @@ export default function MainDashboardContainer({
         focusTimeSecs: (existing?.focusTimeSecs || 0) + activeTimelineItem.duration,
       },
     ].sort((a, b) => a.date.localeCompare(b.date));
-  }, [focusLogs, activeTimelineItem]);
+  }, [focusLogs, activeTimelineItem, dayOf]);
 
   const focusTrend = useMemo(() => computeFocusTrend(augmentedFocusLogs), [augmentedFocusLogs]);
-  const focusStreak = useMemo(() => computeFocusStreak(subjects), [subjects]);
+  const focusStreak = useMemo(() => computeFocusStreak(subjects, dayOf), [subjects, dayOf]);
 
   // Daily Subject Focus (for Stacked Bar & Radar)
   const dailySubjectMap = useMemo(() => {
@@ -116,7 +119,7 @@ export default function MainDashboardContainer({
     subjects.forEach((s) => {
       (s.subjectLogs || []).forEach((log) => {
         if (!log.endedAt) return;
-        const dStr = getLocalIsoDate(new Date(log.startedAt));
+        const dStr = dayOf(log.startedAt);
         const dur =
           (new Date(log.endedAt).getTime() - new Date(log.startedAt).getTime()) / 1000 / 3600; // hours
         if (!map.has(dStr)) map.set(dStr, {});
@@ -126,7 +129,7 @@ export default function MainDashboardContainer({
     });
 
     if (activeTimelineItem) {
-      const dStr = getLocalIsoDate(new Date(activeTimelineItem.startedAt));
+      const dStr = dayOf(activeTimelineItem.startedAt);
       if (!map.has(dStr)) map.set(dStr, {});
       const dayData = map.get(dStr)!;
       dayData[activeTimelineItem.name] =
@@ -134,7 +137,7 @@ export default function MainDashboardContainer({
     }
 
     return map;
-  }, [subjects, activeTimelineItem]);
+  }, [subjects, activeTimelineItem, dayOf]);
 
   // C2: Daily Hours for selected date
   const dailyHours = useMemo(() => {
@@ -166,7 +169,7 @@ export default function MainDashboardContainer({
   // C5: Focus Stacked Bar Data
   const stackedBarData = useMemo(() => {
     const data = [];
-    const d = new Date();
+    const d = parseLocalIsoDate(dayOf(new Date()));
     d.setDate(d.getDate() - 20);
     for (let i = 0; i < 21; i++) {
       const dStr = getLocalIsoDate(d);
@@ -175,7 +178,7 @@ export default function MainDashboardContainer({
       d.setDate(d.getDate() + 1);
     }
     return data;
-  }, [dailySubjectMap]);
+  }, [dailySubjectMap, dayOf]);
 
   // C6: Subject Donut Chart Data
   const selectedDateSubjectData = useMemo(() => {
@@ -210,13 +213,13 @@ export default function MainDashboardContainer({
   }, [augmentedTimeline]);
   const goalRealityData = useMemo(() => {
     const activeSubjects = subjects.filter((s) => !s.deleted);
-    return computeGoalProgress(activeSubjects).map((g) => ({
+    return computeGoalProgress(activeSubjects, dayOf).map((g) => ({
       subject: g.name,
       actual: g.actual / 3600,
       goal: g.goal / 3600,
       color: g.color,
     }));
-  }, [subjects]);
+  }, [subjects, dayOf]);
   // C7: Session Stats Panel
   const sessionStats = useMemo(() => {
     const subjLogs = augmentedTimeline.filter((t) => t.type === 'subject' && t.endedAt);
@@ -259,7 +262,7 @@ export default function MainDashboardContainer({
   // C9: Tasks Progress Ring
   const taskStats = useMemo(() => {
     const dStr = getLocalIsoDate(selectedDate);
-    const isOnDay = (at?: string | Date | null) => !!at && getLocalIsoDate(new Date(at)) === dStr;
+    const isOnDay = (at?: string | Date | null) => !!at && dayOf(at) === dStr;
     const todayTodos = todos.filter((t) => isOnDay(t.dueDate) || isOnDay(t.createdAt));
     return {
       done: todayTodos.filter((t) => t.status === 'DONE').length,
@@ -267,7 +270,7 @@ export default function MainDashboardContainer({
       inProgress: todayTodos.filter((t) => t.status === 'IN_PROGRESS').length,
       cancelled: todayTodos.filter((t) => t.status === 'CANCELLED').length,
     };
-  }, [todos, selectedDate]);
+  }, [todos, selectedDate, dayOf]);
 
   return (
     <div className="flex flex-col gap-6">

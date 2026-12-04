@@ -2,6 +2,9 @@ import { getLocalIsoDate, parseLocalIsoDate } from '@/lib/utils';
 // ─── Pure metric computation functions ──────────────────────────────────────
 // No side effects, no React, no API calls. Just math on data.
 
+/** Gives the day ("YYYY-MM-DD") a moment counts towards; see useDayOf */
+type DayOf = (at: Date) => string;
+
 // ═══════════════════════════════════════════════════════════════════════════════
 // OVERVIEW METRICS (used by OverviewGrid)
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -41,14 +44,14 @@ export function computeSubjectDistribution(subjects: any[]) {
     .sort((a: any, b: any) => b.value - a.value);
 }
 
-export function computeGoalProgress(subjects: any[]) {
+export function computeGoalProgress(subjects: any[], dayOf: DayOf = getLocalIsoDate) {
   if (!subjects?.length) return [];
-  const today = getLocalIsoDate(new Date());
+  const today = dayOf(new Date());
   return subjects
     .filter((s: any) => s.goalWorkSecs > 0)
     .map((s: any) => {
       const todaySecs = (s.subjectLogs || [])
-        .filter((l: any) => l.endedAt && getLocalIsoDate(new Date(l.startedAt)) === today)
+        .filter((l: any) => l.endedAt && dayOf(new Date(l.startedAt)) === today)
         .reduce((sum: number, l: any) => {
           return (
             sum +
@@ -65,14 +68,13 @@ export function computeGoalProgress(subjects: any[]) {
     });
 }
 
-export function computeHabitStreaks(habits: any[]) {
+export function computeHabitStreaks(habits: any[], dayOf: DayOf = getLocalIsoDate) {
   if (!habits?.length) return [];
   return habits.map((h: any) => {
     const logs = (h.log || []).filter((l: any) => !l.deleted);
-    const doneDays = new Set(logs.map((l: any) => getLocalIsoDate(new Date(l.startedAt))));
+    const doneDays = new Set(logs.map((l: any) => dayOf(new Date(l.startedAt))));
     let streak = 0;
-    const d = new Date();
-    d.setHours(0, 0, 0, 0);
+    const d = parseLocalIsoDate(dayOf(new Date()));
     while (doneDays.has(getLocalIsoDate(d))) {
       streak++;
       d.setDate(d.getDate() - 1);
@@ -321,18 +323,17 @@ export function computeDayOfWeekPattern(subjects: any[]) {
 }
 
 /** Consecutive calendar days with at least 1 completed focus session */
-export function computeFocusStreak(subjects: any[]) {
+export function computeFocusStreak(subjects: any[], dayOf: DayOf = getLocalIsoDate) {
   const allDays = new Set<string>();
   (subjects || []).forEach((s: any) => {
     (s.subjectLogs || [])
       .filter((l: any) => l.endedAt)
       .forEach((l: any) => {
-        allDays.add(getLocalIsoDate(new Date(l.startedAt)));
+        allDays.add(dayOf(new Date(l.startedAt)));
       });
   });
   let streak = 0;
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
+  const d = parseLocalIsoDate(dayOf(new Date()));
   while (allDays.has(getLocalIsoDate(d))) {
     streak++;
     d.setDate(d.getDate() - 1);

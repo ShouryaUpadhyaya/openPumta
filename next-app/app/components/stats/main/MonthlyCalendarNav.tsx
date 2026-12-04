@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useDayOf } from '@/hooks/useToday';
 import { getLocalIsoDate } from '@/lib/utils';
 
 interface MonthlyCalendarNavProps {
@@ -13,6 +14,7 @@ export default function MonthlyCalendarNav({
   onSelectDate,
   focusLogs,
 }: MonthlyCalendarNavProps) {
+  const dayOf = useDayOf();
   const [viewDate, setViewDate] = useState(new Date(selectedDate));
 
   const monthName = viewDate.toLocaleString('default', { month: 'short' });
@@ -111,7 +113,7 @@ export default function MonthlyCalendarNav({
           const dStr = getLocalIsoDate(day);
           const hours = focusMap.get(dStr) || 0;
           const isSelected = dStr === getLocalIsoDate(selectedDate);
-          const isToday = dStr === getLocalIsoDate(new Date());
+          const isToday = dStr === dayOf(new Date());
 
           const hrs = Math.floor(hours);
           const mins = Math.round((hours - hrs) * 60);

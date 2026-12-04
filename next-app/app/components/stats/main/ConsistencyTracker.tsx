@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import type { Habit } from '@/types/habit';
 import { getLocalIsoDate, parseLocalIsoDate } from '@/lib/utils';
+import { useDayOf } from '@/hooks/useToday';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 
 interface ConsistencyTrackerProps {
@@ -9,6 +10,7 @@ interface ConsistencyTrackerProps {
 }
 
 export default function ConsistencyTracker({ habits, selectedDate }: ConsistencyTrackerProps) {
+  const dayOf = useDayOf();
   const [startDateStr, setStartDateStr] = useState<string>('');
   const [showArchived, setShowArchived] = useState(false);
 
@@ -47,7 +49,7 @@ export default function ConsistencyTracker({ habits, selectedDate }: Consistency
       const completionDates = new Map<string, boolean>();
       habit.log?.forEach((l) => {
         if (l.deleted) return;
-        const dateStr = getLocalIsoDate(new Date(l.startedAt));
+        const dateStr = dayOf(l.startedAt);
         completionDates.set(dateStr, l.isBadDayPlan || false);
       });
 
@@ -60,7 +62,7 @@ export default function ConsistencyTracker({ habits, selectedDate }: Consistency
 
       return { ...habit, completionDates, percent, doneCount };
     });
-  }, [habits, daysArray, totalDays]);
+  }, [habits, daysArray, totalDays, dayOf]);
 
   habitsWithCompletion.forEach((h) => {
     totalPossible += totalDays;
@@ -95,7 +97,7 @@ export default function ConsistencyTracker({ habits, selectedDate }: Consistency
               const dayNum = dateObj.getDate();
               const done = habit.completionDates.has(dateStr);
               const isBadDayPlan = done ? habit.completionDates.get(dateStr) : false;
-              const isToday = dateStr === getLocalIsoDate(new Date());
+              const isToday = dateStr === dayOf(new Date());
 
               return (
                 <div
