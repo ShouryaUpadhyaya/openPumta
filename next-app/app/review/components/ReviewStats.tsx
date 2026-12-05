@@ -2,7 +2,6 @@
 
 import React, { useMemo } from 'react';
 import { DailyRatingStatsResponse } from '@/hooks/useRatings';
-import { parseLocalIsoDate } from '@/lib/utils';
 import { computeReviewStreaks } from '@/app/stats/lib/metrics';
 import RatingHeatmap from '@/app/components/stats/deep-dive/RatingHeatmap';
 
@@ -22,18 +21,7 @@ const formatAverage = (avg: number) => (avg > 0 ? avg.toFixed(1) : '–');
 const days = (n: number) => (n === 1 ? 'day' : 'days');
 
 export function ReviewStats({ stats }: { stats: DailyRatingStatsResponse | undefined }) {
-  // History dates are the review's calendar day at UTC midnight. The shared stats
-  // helpers read them with new Date(), which is the day before west of UTC, so hand
-  // them local midnight instead to keep the grid and streaks on the same days as the list.
-  const history = useMemo(
-    () =>
-      (stats?.history ?? []).map((e) => ({
-        ...e,
-        date: parseLocalIsoDate(e.date.slice(0, 10)).toISOString(),
-      })),
-    [stats?.history],
-  );
-
+  const history = useMemo(() => stats?.history ?? [], [stats?.history]);
   const streaks = useMemo(() => computeReviewStreaks(history), [history]);
   const rated = history.filter((e) => e.rating > 0);
   const ninetyDayAverage = rated.length
