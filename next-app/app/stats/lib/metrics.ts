@@ -5,6 +5,21 @@ import { getLocalIsoDate, parseLocalIsoDate } from '@/lib/utils';
 /** Gives the day ("YYYY-MM-DD") a moment counts towards; see useDayOf */
 type DayOf = (at: Date) => string;
 
+/**
+ * Consecutive days up to `today`. Today not being done yet doesn't end the streak; otherwise
+ * every streak would read 0 each morning.
+ */
+const countStreak = (days: Set<string>, today: string) => {
+  let streak = 0;
+  const d = parseLocalIsoDate(today);
+  if (!days.has(today)) d.setDate(d.getDate() - 1);
+  while (days.has(getLocalIsoDate(d))) {
+    streak++;
+    d.setDate(d.getDate() - 1);
+  }
+  return streak;
+};
+
 // ═══════════════════════════════════════════════════════════════════════════════
 // OVERVIEW METRICS (used by OverviewGrid)
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -72,13 +87,8 @@ export function computeHabitStreaks(habits: any[], dayOf: DayOf = getLocalIsoDat
   if (!habits?.length) return [];
   return habits.map((h: any) => {
     const logs = (h.log || []).filter((l: any) => !l.deleted);
-    const doneDays = new Set(logs.map((l: any) => dayOf(new Date(l.startedAt))));
-    let streak = 0;
-    const d = parseLocalIsoDate(dayOf(new Date()));
-    while (doneDays.has(getLocalIsoDate(d))) {
-      streak++;
-      d.setDate(d.getDate() - 1);
-    }
+    const doneDays = new Set<string>(logs.map((l: any) => dayOf(new Date(l.startedAt))));
+    const streak = countStreak(doneDays, dayOf(new Date()));
     const consistency = Math.round((doneDays.size / 21) * 100);
     return {
       name: h.name,
@@ -332,13 +342,7 @@ export function computeFocusStreak(subjects: any[], dayOf: DayOf = getLocalIsoDa
         allDays.add(dayOf(new Date(l.startedAt)));
       });
   });
-  let streak = 0;
-  const d = parseLocalIsoDate(dayOf(new Date()));
-  while (allDays.has(getLocalIsoDate(d))) {
-    streak++;
-    d.setDate(d.getDate() - 1);
-  }
-  return streak;
+  return countStreak(allDays, dayOf(new Date()));
 }
 
 /** Average gap between consecutive sessions on the same day */
@@ -760,13 +764,7 @@ export function computeCheckboxAnalytics(history: any[]) {
 
   const results = Array.from(statsMap.entries()).map(([name, data]) => {
     // Calculate streak
-    let streak = 0;
-    const d = new Date();
-    d.setHours(0, 0, 0, 0);
-    while (data.daysCheckedSet.has(getLocalIsoDate(d))) {
-      streak++;
-      d.setDate(d.getDate() - 1);
-    }
+    const streak = countStreak(data.daysCheckedSet, getLocalIsoDate());
 
     return {
       name,
@@ -872,27 +870,7 @@ export function computeReviewStreaks(history: any[]) {
       .map(reviewDay),
   );
 
-  let currentStreak = 0;
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-
-  // Check if today is completed
-  if (activeDays.has(getLocalIsoDate(d))) {
-    currentStreak++;
-    d.setDate(d.getDate() - 1);
-  } else {
-    // If today is not completed, check if yesterday was (to keep streak alive)
-    d.setDate(d.getDate() - 1);
-    if (activeDays.has(getLocalIsoDate(d))) {
-      currentStreak++;
-      d.setDate(d.getDate() - 1);
-    }
-  }
-
-  while (activeDays.has(getLocalIsoDate(d))) {
-    currentStreak++;
-    d.setDate(d.getDate() - 1);
-  }
+  const currentStreak = countStreak(activeDays, getLocalIsoDate());
 
   // Calc longest streak by sorting active days
   const sortedDays = Array.from(activeDays).sort();
