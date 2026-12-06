@@ -439,6 +439,7 @@ function PomodoroPage() {
             onClick={handleReset}
             variant="outline"
             className="rounded-full w-12 h-12 sm:w-14 sm:h-14"
+            aria-label="Reset timer"
           >
             <IoIosRefresh size={20} />
           </Button>
@@ -448,6 +449,7 @@ function PomodoroPage() {
               onClick={handleMainAction}
               variant="secondary"
               className="rounded-full w-20 h-20 sm:w-24 sm:h-24 shadow-lg hover:scale-105 transition-all flex items-center justify-center"
+              aria-label={phase === 'work' ? 'Stop timer' : 'Start timer'}
             >
               {phase === 'work' ? <IoIosSquare size={32} /> : <IoIosPlay size={40} />}
             </Button>
@@ -460,6 +462,7 @@ function PomodoroPage() {
               onClick={handleSkip}
               variant="outline"
               className="rounded-full w-12 h-12 sm:w-14 sm:h-14"
+              aria-label="Skip break"
             >
               <IoIosSkipForward size={20} />
             </Button>
