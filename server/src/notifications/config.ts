@@ -12,5 +12,5 @@ export const ntfyServer = () =>
   (process.env.NTFY_BASE_URL || 'https://ntfy.sh').replace(/\/+$/, '');
 
 /** Path of the cookie-less endpoint behind notification "Done" buttons */
-export const habitActionPath = (action: HabitAction) =>
-  `/api/notifications/action/${signHabitAction(action)}`;
+export const habitActionPath = (action: HabitAction, remindAt?: Date) =>
+  `/api/notifications/action/${signHabitAction(action, remindAt)}`;

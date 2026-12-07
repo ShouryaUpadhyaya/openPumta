@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { prisma } from '../../prisma/prismaClient.js';
-import { runDueReminders } from '../notifications/reminders.js';
+import { runDueReminders, upcomingReminders } from '../notifications/reminders.js';
+import { verifyHabitAction } from '../notifications/actionToken.js';
 import type { Recipient, ReminderMessage } from '../notifications/channels.js';
 import { completeHabit, habitsForDay, todayFor } from '../notifications/habits.js';
 import { createTelegramLinkCode, handleTelegramUpdate } from '../notifications/telegramBot.js';
@@ -88,6 +89,80 @@ describe('runDueReminders', () => {
     await prisma.user.update({ where: { id: user.id }, data: { ntfyTopic: null } });
     await runDueReminders(new Date('2026-11-10T01:30:30Z'), send);
     expect(mine()).toHaveLength(0);
+  });
+});
+
+describe('upcomingReminders', () => {
+  let user: User;
+  const now = new Date('2026-11-10T00:30:00Z'); // 06:00 IST, an hour into the logical day
+  const ids = async (days = 2) => (await upcomingReminders(user.id, days, now)).map((r) => r.id);
+  const habitId = (name: string) => user.habits.find((h) => h.name === name)!.id;
+
+  beforeEach(async () => {
+    user = await createUser();
+  });
+
+  afterEach(async () => {
+    await prisma.user.delete({ where: { id: user.id } });
+  });
+
+  it('lists every reminder in the window in time order, in the user timezone', async () => {
+    const list = await upcomingReminders(user.id, 1, now);
+    expect(list.map((r) => r.id).sort()).toEqual(
+      [
+        `habit:${habitId('Gym')}:2026-11-10`,
+        `habit:${habitId('Read')}:2026-11-10`,
+        'review:2026-11-10',
+      ].sort(),
+    );
+    expect(list[0]).toMatchObject({
+      at: '2026-11-10T01:30:00.000Z',
+      title: 'Time for Gym',
+      categoryId: 'habit-reminder-bad-day',
+      data: { path: '/habits' },
+    });
+    expect(list.find((r) => r.id.startsWith('review'))).toMatchObject({
+      at: '2026-11-10T16:00:00.000Z',
+      data: { path: '/review' },
+    });
+  });
+
+  it('leaves out what is already done, for that day only', async () => {
+    await completeHabit(user, habitId('Read'), '2026-11-10', { now });
+    await prisma.dailyRating.create({
+      data: { userId: user.id, rating: 4, date: new Date('2026-11-10T00:00:00Z') },
+    });
+
+    const list = await ids();
+    expect(list).toContain(`habit:${habitId('Gym')}:2026-11-10`);
+    expect(list).not.toContain(`habit:${habitId('Read')}:2026-11-10`);
+    expect(list).toContain(`habit:${habitId('Read')}:2026-11-11`);
+    expect(list).not.toContain('review:2026-11-10');
+    expect(list).toContain('review:2026-11-11');
+  });
+
+  it('files a reminder before start of day under the logical day that is ending', async () => {
+    await prisma.habit.update({ where: { id: habitId('Gym') }, data: { reminderTime: '01:00' } });
+    const list = await upcomingReminders(user.id, 1, now);
+    expect(list.find((r) => r.title === 'Time for Gym')).toMatchObject({
+      id: `habit:${habitId('Gym')}:2026-11-10`,
+      at: '2026-11-10T19:30:00.000Z', // 01:00 IST on the 11th
+    });
+  });
+
+  it('gives buttons that still work 3 days after the last reminder of the week', async () => {
+    const list = await upcomingReminders(user.id, 7, new Date());
+    const last = list.filter((r) => r.data.donePath).at(-1)!;
+    const token = last.data.donePath!.split('/').at(-1)!;
+    expect(verifyHabitAction(token)).toMatchObject({ userId: user.id, badDay: false });
+
+    const { exp } = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString());
+    expect(exp * 1000).toBeGreaterThanOrEqual(new Date(last.at).getTime() + 3 * 86_400_000 - 1000);
+  });
+
+  it('is empty when reminders on the phone are switched off', async () => {
+    await prisma.user.update({ where: { id: user.id }, data: { pushRemindersEnabled: false } });
+    expect(await ids()).toEqual([]);
   });
 });
 

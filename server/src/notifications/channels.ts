@@ -101,6 +101,34 @@ async function sendNtfy(user: Recipient, message: ReminderMessage) {
   if (!res.ok) throw new Error(`ntfy ${res.status}: ${(await res.text()).slice(0, 200)}`);
 }
 
+export interface AppNotification {
+  /** Read by mobile-app/src/notifications.ts when the notification or a button is tapped */
+  data: { path: string; donePath?: string; badDayPath?: string };
+  /** Adds the action buttons; the app registers these categories */
+  categoryId?: 'habit-reminder' | 'habit-reminder-bad-day';
+}
+
+/** What the Android app needs besides the text, for both pushed and on-device reminders */
+export function appNotification(
+  userId: number,
+  message: ReminderMessage,
+  remindAt?: Date,
+): AppNotification {
+  // Paths, not URLs: the app resolves them against the site its WebView shows
+  if (!message.habit) return { data: { path: message.path } };
+
+  const { id: habitId, date, badDayPlan } = message.habit;
+  const donePath = habitActionPath({ userId, habitId, date, badDay: false }, remindAt);
+  if (!badDayPlan) {
+    return { data: { path: message.path, donePath }, categoryId: 'habit-reminder' };
+  }
+  const badDayPath = habitActionPath({ userId, habitId, date, badDay: true }, remindAt);
+  return {
+    data: { path: message.path, donePath, badDayPath },
+    categoryId: 'habit-reminder-bad-day',
+  };
+}
+
 const expo = new Expo();
 
 async function sendPush(user: Recipient, message: ReminderMessage) {
@@ -110,19 +138,6 @@ async function sendPush(user: Recipient, message: ReminderMessage) {
     throw new Error('Saved Expo push token is invalid; it has been cleared');
   }
 
-  // Paths, not URLs: the app resolves them against the site its WebView shows
-  const data: Record<string, string> = { path: message.path };
-  let categoryId: string | undefined;
-  if (message.habit) {
-    const { id: habitId, date, badDayPlan } = message.habit;
-    data.donePath = habitActionPath({ userId: user.id, habitId, date, badDay: false });
-    if (badDayPlan) {
-      data.badDayPath = habitActionPath({ userId: user.id, habitId, date, badDay: true });
-    }
-    // Categories are registered by mobile-app/App.tsx and add the action buttons
-    categoryId = badDayPlan ? 'habit-reminder-bad-day' : 'habit-reminder';
-  }
-
   const push: ExpoPushMessage = {
     to: token,
     title: message.title,
@@ -130,8 +145,7 @@ async function sendPush(user: Recipient, message: ReminderMessage) {
     sound: 'default',
     priority: 'high',
     channelId: 'reminders',
-    categoryId,
-    data,
+    ...appNotification(user.id, message),
   };
   const [ticket] = await expo.sendPushNotificationsAsync([push]);
   if (ticket.status === 'error') {

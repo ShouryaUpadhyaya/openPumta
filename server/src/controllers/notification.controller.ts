@@ -16,6 +16,7 @@ import { ntfyServer } from '../notifications/config.js';
 import { completeHabit } from '../notifications/habits.js';
 import { getBotUsername, telegramConfigured } from '../notifications/telegramApi.js';
 import { createTelegramLinkCode } from '../notifications/telegramBot.js';
+import { upcomingReminders } from '../notifications/reminders.js';
 import { isValidHHMM } from '../notifications/time.js';
 
 const requireUserId = (req: Request): number => {
@@ -136,6 +137,41 @@ const disableNtfy = asyncHandler(async (req: Request, res: Response) => {
   res.status(200).json(new ApiResponse(200, await loadSettings(userId), 'ntfy disabled'));
 });
 
+const MAX_UPCOMING_DAYS = 14;
+
+/** Reminders for the Android app to schedule on the phone; see docs/MOBILE_APP.md */
+const getUpcoming = asyncHandler(async (req: Request, res: Response) => {
+  const userId = requireUserId(req);
+  const days = req.query.days === undefined ? 7 : Number(req.query.days);
+  if (!Number.isInteger(days) || days < 1 || days > MAX_UPCOMING_DAYS) {
+    throw new ApiError(400, `days must be a whole number from 1 to ${MAX_UPCOMING_DAYS}`);
+  }
+
+  const user = await prisma.user.findUniqueOrThrow({
+    where: { id: userId },
+    select: { expoPushToken: true },
+  });
+  const reminders = await upcomingReminders(userId, days);
+  // Holds this user's signed "Done" links
+  res.setHeader('Cache-Control', 'no-store');
+  res.status(200).json(
+    new ApiResponse(
+      200,
+      // With a push token the server sends reminders itself, and the app must not add its own
+      { userId, pushRegistered: Boolean(user.expoPushToken), reminders },
+      'Upcoming reminders fetched',
+    ),
+  );
+});
+
+/** Stop server push, because the app on the phone now schedules reminders itself */
+const unregisterPush = asyncHandler(async (req: Request, res: Response) => {
+  const userId = requireUserId(req);
+  await prisma.user.update({ where: { id: userId }, data: { expoPushToken: null } });
+  await invalidate(userCacheKey(userId));
+  res.status(200).json(new ApiResponse(200, null, 'Push notifications turned off'));
+});
+
 const CHANNELS: Channel[] = ['telegram', 'ntfy', 'push'];
 
 const sendTest = asyncHandler(async (req: Request, res: Response) => {
@@ -206,6 +242,8 @@ export {
   unlinkTelegram,
   enableNtfy,
   disableNtfy,
+  getUpcoming,
+  unregisterPush,
   sendTest,
   performAction,
 };
