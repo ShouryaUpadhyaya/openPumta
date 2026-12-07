@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
+import { invalidateSubjectQueries } from '@/lib/queryClient';
 import { Habit } from './useHabits';
 
 export interface SubjectLog {
@@ -64,9 +65,7 @@ export const useCreateSubject = () => {
       return data.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['subjects'] });
-      queryClient.invalidateQueries({ queryKey: ['habits'] });
-      queryClient.invalidateQueries({ queryKey: ['habitDashboard'] });
+      invalidateSubjectQueries(queryClient);
     },
   });
 };
@@ -97,9 +96,7 @@ export const useUpdateSubject = () => {
       return data.data; // ApiResponse.data
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['subjects'] });
-      queryClient.invalidateQueries({ queryKey: ['habits'] });
-      queryClient.invalidateQueries({ queryKey: ['habitDashboard'] });
+      invalidateSubjectQueries(queryClient);
     },
   });
 };
@@ -115,7 +112,7 @@ export const useDeleteSubject = () => {
       return data.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['subjects'] });
+      invalidateSubjectQueries(queryClient);
     },
   });
 };
@@ -191,12 +188,9 @@ export const useUpdateSubjectLog = () => {
       });
       return data.data;
     },
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['subjectLogs', variables.subjectId] });
-      queryClient.invalidateQueries({ queryKey: ['subjects'] });
-      queryClient.invalidateQueries({ queryKey: ['subjectsWithLogs21'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboardStats'] });
-      queryClient.invalidateQueries({ queryKey: ['timeline'] });
+    onSuccess: () => {
+      useAuthStore.getState().fetchLifetimeFocus();
+      invalidateSubjectQueries(queryClient);
     },
   });
 };
@@ -209,12 +203,9 @@ export const useDeleteSubjectLog = () => {
       const { data } = await api.delete(`/subject/${subjectId}/logs/${logId}`);
       return data.data;
     },
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['subjectLogs', variables.subjectId] });
-      queryClient.invalidateQueries({ queryKey: ['subjects'] });
-      queryClient.invalidateQueries({ queryKey: ['subjectsWithLogs21'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboardStats'] });
-      queryClient.invalidateQueries({ queryKey: ['timeline'] });
+    onSuccess: () => {
+      useAuthStore.getState().fetchLifetimeFocus();
+      invalidateSubjectQueries(queryClient);
     },
   });
 };
@@ -239,10 +230,7 @@ export const useRestoreSubject = () => {
       return data.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['subjects'] });
-      queryClient.invalidateQueries({ queryKey: ['archivedSubjects'] });
-      queryClient.invalidateQueries({ queryKey: ['subjectsWithLogs21'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboardStats'] });
+      invalidateSubjectQueries(queryClient);
     },
   });
 };
