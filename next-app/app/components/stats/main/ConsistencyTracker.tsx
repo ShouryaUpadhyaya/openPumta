@@ -1,7 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import type { Habit } from '@/types/habit';
 import { getLocalIsoDate, parseLocalIsoDate } from '@/lib/utils';
-import { useDayOf } from '@/hooks/useToday';
+import { useHabitsWithLogs } from '@/hooks/useHabits';
+import { useDayOf, useDayStart } from '@/hooks/useToday';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 
 interface ConsistencyTrackerProps {
@@ -9,7 +10,10 @@ interface ConsistencyTrackerProps {
   selectedDate: Date;
 }
 
-export default function ConsistencyTracker({ habits, selectedDate }: ConsistencyTrackerProps) {
+export default function ConsistencyTracker({
+  habits: pageHabits,
+  selectedDate,
+}: ConsistencyTrackerProps) {
   const dayOf = useDayOf();
   const [startDateStr, setStartDateStr] = useState<string>('');
   const [showArchived, setShowArchived] = useState(false);
@@ -40,6 +44,15 @@ export default function ConsistencyTracker({ habits, selectedDate }: Consistency
   }, [selectedDate, startDateStr]);
 
   const totalDays = daysArray.length;
+
+  // The page only loads the last 21 days of completions; get the rest when looking further back
+  const pageFrom = new Date(useDayStart());
+  pageFrom.setDate(pageFrom.getDate() - 21);
+  const shownFrom = parseLocalIsoDate(daysArray[0]);
+  const { data: olderHabits } = useHabitsWithLogs(
+    (shownFrom < pageFrom ? shownFrom : pageFrom).toISOString(),
+  );
+  const habits: Habit[] = olderHabits ?? pageHabits;
 
   let totalPossible = 0;
   let totalDone = 0;
