@@ -28,6 +28,21 @@ describe('signing in when the app opens', () => {
     expect(useAuthStore.getState().user?.id).toBe(9);
   });
 
+  it.each([
+    ['the server fails', httpError(500)],
+    ['offline', new Error('Network Error')],
+  ])('does not replace the account with a guest when %s', async (_, error) => {
+    vi.useFakeTimers();
+    vi.mocked(api.get).mockRejectedValue(error);
+    await useAuthStore.getState().fetchUser();
+    expect(api.post).not.toHaveBeenCalled();
+
+    vi.mocked(api.get).mockResolvedValue({ data: { id: 1, isGuest: false } });
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(useAuthStore.getState().user?.id).toBe(1);
+    vi.useRealTimers();
+  });
+
   it('loads the page even when its data was requested before the account was known', async () => {
     let answer: (v: unknown) => void = () => {};
     vi.mocked(api.get).mockImplementation(async (url) => {

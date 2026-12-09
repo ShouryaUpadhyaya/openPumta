@@ -72,6 +72,10 @@ const syncTimeZone = async (user: User): Promise<User> => {
   }
 };
 
+const RETRY_MS = 15_000;
+const isSignedOut = (error: unknown) =>
+  (error as { response?: { status?: number } })?.response?.status === 401;
+
 // Navigation and the auth forms all call fetchUser on mount; share one request so a
 // logged-out visit doesn't create several guest users at once.
 let inflightFetch: Promise<void> | null = null;
@@ -89,8 +93,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         set({ user: data, loading: false });
         set({ user: await syncTimeZone(data) });
         await get().fetchLifetimeFocus();
-      } catch {
-        if (guestFallback) {
+      } catch (error) {
+        if (!isSignedOut(error)) {
+          // Offline or a server problem: the account is still signed in, so don't replace its
+          // session with a new guest. Try again shortly.
+          set({ user: null, loading: false });
+          setTimeout(() => get().fetchUser({ guestFallback }), RETRY_MS);
+        } else if (guestFallback) {
           await get().guestLogin();
         } else {
           claimQueryCache(null);
