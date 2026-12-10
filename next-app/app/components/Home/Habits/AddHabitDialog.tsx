@@ -222,7 +222,7 @@ export function AddHabitDialog({ subjects, habitsCount }: AddHabitDialogProps) {
           <ReminderTimeField value={addReminderTime} onChange={setAddReminderTime} />
 
           <DialogFooter className="gap-2 sm:gap-0 mt-1">
-            <Button type="button" variant="ghost" onClick={() => setIsOpen(false)}>
+            <Button type="button" variant="ghost" onClick={() => handleOpenChange(false)}>
               Cancel
             </Button>
             <Button type="submit" disabled={createHabit.isPending || !addName.trim()}>
