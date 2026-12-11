@@ -150,10 +150,14 @@ export default function Navigation({ mounted }: { mounted: boolean }) {
                 <span className="font-bold text-xl tracking-tight">OpenPumta</span>
               </div>
             )}
-            <Menu
+            <button
+              type="button"
+              aria-label="Toggle sidebar"
               className="cursor-pointer hover:text-primary transition-colors"
               onClick={toggleSidebar}
-            />
+            >
+              <Menu />
+            </button>
           </div>
 
           <nav className="flex flex-1 flex-col space-y-2">
@@ -300,12 +304,14 @@ export default function Navigation({ mounted }: { mounted: boolean }) {
                             </div>
                           </Link>
                         ) : (
-                          <div
+                          <button
+                            type="button"
+                            aria-label="Logout"
                             onClick={logout}
-                            className="flex items-center justify-center p-3 rounded-lg text-destructive hover:bg-destructive/10 transition-all duration-200 cursor-pointer"
+                            className="w-full flex items-center justify-center p-3 rounded-lg text-destructive hover:bg-destructive/10 transition-all duration-200 cursor-pointer"
                           >
                             <LogOut className="h-5 w-5 shrink-0" />
-                          </div>
+                          </button>
                         )}
                       </TooltipTrigger>
                       <TooltipContent side="right">
@@ -320,13 +326,14 @@ export default function Navigation({ mounted }: { mounted: boolean }) {
                       </div>
                     </Link>
                   ) : (
-                    <div
+                    <button
+                      type="button"
                       onClick={logout}
-                      className="flex items-center gap-3 px-3 py-2 rounded-lg text-destructive hover:bg-destructive/10 transition-all duration-200 cursor-pointer"
+                      className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-destructive hover:bg-destructive/10 transition-all duration-200 cursor-pointer"
                     >
                       <LogOut className="h-5 w-5 shrink-0" />
                       <span className="font-medium text-sm">Logout</span>
-                    </div>
+                    </button>
                   )}
                 </>
               )
