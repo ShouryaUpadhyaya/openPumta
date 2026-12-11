@@ -6,6 +6,7 @@ import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { GalleryVerticalEnd, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import api from '@/lib/api';
+import { useAuthStore } from '@/store/useAuthStore';
 
 interface User {
   id: string;
@@ -51,6 +52,8 @@ export default function ProfilePage() {
       if (res.status === 200) {
         const updated = res.data;
         setUser(updated.data);
+        // The navigation shows the name and avatar from here
+        useAuthStore.setState((s) => ({ user: s.user && { ...s.user, ...updated.data } }));
         alert('Profile updated successfully!');
       }
     } catch {
@@ -80,7 +83,7 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden flex-col items-center p-6 md:p-10">
+    <div className="flex min-h-screen flex-col items-center p-6 md:p-10">
       <div className="w-full max-w-md space-y-8">
         <div className="flex flex-col items-center gap-2 text-center">
           <div className="flex h-20 w-20 items-center justify-center rounded-full bg-muted overflow-hidden border-2 border-primary">

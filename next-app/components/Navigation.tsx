@@ -242,6 +242,7 @@ export default function Navigation({ mounted }: { mounted: boolean }) {
                                 width={100}
                                 height={100}
                                 src={user.avatarUrl}
+                                unoptimized // users can link an avatar from any site
                                 alt="Avatar"
                                 className="h-6 w-6 rounded-full object-cover shrink-0"
                               />
@@ -266,6 +267,7 @@ export default function Navigation({ mounted }: { mounted: boolean }) {
                             width={100}
                             height={100}
                             src={user.avatarUrl}
+                            unoptimized // users can link an avatar from any site
                             alt="Avatar"
                             className="h-6 w-6 rounded-full object-cover shrink-0"
                           />
