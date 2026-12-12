@@ -156,6 +156,7 @@ export function SubjectRow({ subject, onEdit }: SubjectRowProps) {
               variant="ghost"
               size="icon"
               onClick={handlePlayClick}
+              aria-label={isRunning ? `Stop ${subject.name}` : `Start ${subject.name}`}
               className="h-6 w-6 sm:h-8 sm:w-8 m-1 sm:m-0 rounded-full bg-primary hover:bg-primary/90 text-primary-foreground p-0 flex items-center justify-center shrink-0"
             >
               {isRunning ? (
