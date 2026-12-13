@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 /**
  * Signed tokens for the "Done" buttons on ntfy and Android notifications. Those buttons make a
  * bare HTTP request with no session cookie, so the token itself carries who/what/which day.
+ * A button works for 3 days after its reminder goes out.
  *
  * The key is derived from JWT_SECRET but differs from the login key, so an action token can
  * never be replayed as a login cookie (and vice versa).
@@ -23,11 +24,23 @@ export interface HabitAction {
   badDay: boolean;
 }
 
-export const signHabitAction = (action: HabitAction): string =>
+const VALID_FOR_SECONDS = 3 * 86_400;
+
+/**
+ * `remindAt` is when the reminder goes out. The Android app gets its reminders a week ahead, so
+ * the 3 days have to count from there and not from now.
+ */
+export const signHabitAction = (action: HabitAction, remindAt = new Date()): string =>
   jwt.sign(
-    { u: action.userId, h: action.habitId, d: action.date, b: action.badDay ? 1 : 0 },
+    {
+      u: action.userId,
+      h: action.habitId,
+      d: action.date,
+      b: action.badDay ? 1 : 0,
+      exp: Math.floor(remindAt.getTime() / 1000) + VALID_FOR_SECONDS,
+    },
     signingKey(),
-    { audience: AUDIENCE, expiresIn: '3d' },
+    { audience: AUDIENCE },
   );
 
 /** Throws if the token is forged, expired or not an action token */

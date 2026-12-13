@@ -1,7 +1,14 @@
 import { prisma } from '../../prisma/prismaClient.js';
 import { Prisma } from '../../generated/prisma/client.js';
-import { notifyUser, recipientSelect, type Recipient, type ReminderMessage } from './channels.js';
-import { addDays, dayWindow, logicalDate, reminderInstant } from './time.js';
+import {
+  appNotification,
+  notifyUser,
+  recipientSelect,
+  type AppNotification,
+  type Recipient,
+  type ReminderMessage,
+} from './channels.js';
+import { addDays, dayWindow, localDate, logicalDate, reminderInstant } from './time.js';
 
 /**
  * Reminder scheduler. Once a minute it works out which reminders are due in each user's own
@@ -42,6 +49,24 @@ async function claim(userId: number, key: string, localDate: string): Promise<bo
   }
 }
 
+const reviewMessage = (): ReminderMessage => ({
+  title: 'Daily review',
+  body: "Take two minutes to rate today and note what went well — you haven't reviewed it yet.",
+  path: '/review',
+});
+
+const habitMessage = (
+  habit: { id: number; name: string; badDayPlan: string | null },
+  date: string,
+): ReminderMessage => ({
+  title: `Time for ${habit.name}`,
+  body: habit.badDayPlan
+    ? `Not feeling it? Bad-day plan: ${habit.badDayPlan}`
+    : "It's not ticked off yet today.",
+  path: '/habits',
+  habit: { id: habit.id, date, badDayPlan: habit.badDayPlan },
+});
+
 const candidateSelect = {
   ...recipientSelect,
   timezone: true,
@@ -67,11 +92,7 @@ async function remindUser(user: Candidate, now: Date, send: Send): Promise<numbe
         select: { id: true },
       });
       if (!review && (await claim(user.id, 'review', date))) {
-        await send(user, {
-          title: 'Daily review',
-          body: "Take two minutes to rate today and note what went well — you haven't reviewed it yet.",
-          path: '/review',
-        });
+        await send(user, reviewMessage());
         sent++;
       }
     }
@@ -88,14 +109,7 @@ async function remindUser(user: Candidate, now: Date, send: Send): Promise<numbe
     });
     if (doneLog || !(await claim(user.id, `habit:${habit.id}`, date))) continue;
 
-    await send(user, {
-      title: `Time for ${habit.name}`,
-      body: habit.badDayPlan
-        ? `Not feeling it? Bad-day plan: ${habit.badDayPlan}`
-        : "It's not ticked off yet today.",
-      path: '/habits',
-      habit: { id: habit.id, date, badDayPlan: habit.badDayPlan },
-    });
+    await send(user, habitMessage(habit, date));
     sent++;
   }
 
@@ -135,6 +149,89 @@ export async function runDueReminders(now = new Date(), send: Send = notifyUser)
     }
   }
   return { users: users.length, sent };
+}
+
+export interface UpcomingReminder extends AppNotification {
+  /** Same id for the same reminder in every response, so the phone replaces instead of adding */
+  id: string;
+  /** When to show it (ISO instant) */
+  at: string;
+  title: string;
+  body: string;
+}
+
+/**
+ * Every reminder the user is due in the next `days` days, minus those already done. The Android
+ * app schedules these on the phone itself, which needs no push service.
+ */
+export async function upcomingReminders(
+  userId: number,
+  days: number,
+  now = new Date(),
+): Promise<UpcomingReminder[]> {
+  const user = await prisma.user.findUniqueOrThrow({
+    where: { id: userId },
+    select: candidateSelect,
+  });
+  if (!user.pushRemindersEnabled) return [];
+
+  const { timezone: tz, startOfDay } = user;
+  const until = now.getTime() + days * 86_400_000;
+  const upcoming: UpcomingReminder[] = [];
+  const add = (id: string, at: Date, message: ReminderMessage) => {
+    if (at <= now || at.getTime() > until) return;
+    const { title, body } = message;
+    upcoming.push({
+      id,
+      at: at.toISOString(),
+      title,
+      body,
+      ...appNotification(userId, message, at),
+    });
+  };
+
+  if (user.reviewReminderTime) {
+    // Reviews go by calendar date (see remindUser)
+    const today = localDate(now, tz);
+    const reviews = await prisma.dailyRating.findMany({
+      where: { userId, date: { gte: new Date(`${today}T00:00:00Z`) } },
+      select: { date: true },
+    });
+    const reviewed = new Set(reviews.map((r) => r.date.toISOString().slice(0, 10)));
+    for (let i = 0; i <= days; i++) {
+      const date = addDays(today, i);
+      if (reviewed.has(date)) continue;
+      add(
+        `review:${date}`,
+        reminderInstant(date, user.reviewReminderTime, tz, '00:00'),
+        reviewMessage(),
+      );
+    }
+  }
+
+  const today = logicalDate(now, tz, startOfDay);
+  const logs = await prisma.habitTimeLog.findMany({
+    where: {
+      habitId: { in: user.habits.map((h) => h.id) },
+      deleted: false,
+      startedAt: { gte: dayWindow(today, tz, startOfDay).from },
+    },
+    select: { habitId: true, startedAt: true },
+  });
+  const done = new Set(logs.map((l) => `${l.habitId}:${logicalDate(l.startedAt, tz, startOfDay)}`));
+  for (const habit of user.habits) {
+    for (let i = 0; i <= days; i++) {
+      const date = addDays(today, i);
+      if (done.has(`${habit.id}:${date}`)) continue;
+      add(
+        `habit:${habit.id}:${date}`,
+        reminderInstant(date, habit.reminderTime!, tz, startOfDay),
+        habitMessage(habit, date),
+      );
+    }
+  }
+
+  return upcoming.sort((a, b) => a.at.localeCompare(b.at));
 }
 
 async function prune(now: Date) {
