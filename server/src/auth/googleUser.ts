@@ -2,6 +2,7 @@ import jwt from 'jsonwebtoken';
 import { Request } from 'express';
 import { ExtractJwt } from 'passport-jwt';
 import { prisma } from '../../prisma/prismaClient.js';
+import type { User } from '../../generated/prisma/client.js';
 import { invalidate, userCacheKey } from '../utils/cache.js';
 import { jwtSecret } from '../utils/jwtSecret.js';
 import type { GoogleProfile } from './appLogin.js';
@@ -16,10 +17,21 @@ async function currentGuest(req: Request) {
   try {
     const { id } = jwt.verify(token, jwtSecret()) as jwt.JwtPayload;
     const user = await prisma.user.findUnique({ where: { id } });
-    return user?.isGuest ? user : null;
+    return user?.isGuest && !user.deleted ? user : null;
   } catch {
     return null; // expired or invalid login: treat as logged out
   }
+}
+
+/**
+ * Signing in with Google brings a deleted account back. Its email stays taken, so without this
+ * the owner could neither use the account nor make a new one.
+ */
+export async function reactivate(user: User): Promise<User> {
+  if (!user.deleted) return user;
+  const active = await prisma.user.update({ where: { id: user.id }, data: { deleted: false } });
+  await invalidate(userCacheKey(user.id));
+  return active;
 }
 
 /**
@@ -29,7 +41,7 @@ async function currentGuest(req: Request) {
 export async function findOrCreateGoogleUser(req: Request, profile: GoogleProfile) {
   const { email, name, avatarUrl } = profile;
   const existing = await prisma.user.findUnique({ where: { email } });
-  if (existing) return existing;
+  if (existing) return reactivate(existing);
 
   const guest = await currentGuest(req);
   if (guest) {

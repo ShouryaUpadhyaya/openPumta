@@ -14,7 +14,7 @@ import {
   signState,
   type GoogleProfile,
 } from '../auth/appLogin.js';
-import { findOrCreateGoogleUser } from '../auth/googleUser.js';
+import { findOrCreateGoogleUser, reactivate } from '../auth/googleUser.js';
 
 const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
 
@@ -82,6 +82,7 @@ export const exchangeAppLogin = asyncHandler(async (req: Request, res: Response)
       ? await prisma.user.findUnique({ where: { id: login.userId } })
       : await findOrCreateGoogleUser(req, login.profile);
   if (!user) throw new ApiError(404, 'Account not found');
+  await reactivate(user);
 
   logIn(res, user.id);
   res.json(new ApiResponse(200, { id: user.id }, 'Signed in'));
