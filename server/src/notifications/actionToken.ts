@@ -1,5 +1,5 @@
-import { createHmac } from 'node:crypto';
 import jwt from 'jsonwebtoken';
+import { derivedKey } from '../utils/jwtSecret.js';
 
 /**
  * Signed tokens for the "Done" buttons on ntfy and Android notifications. Those buttons make a
@@ -11,10 +11,7 @@ import jwt from 'jsonwebtoken';
  */
 const AUDIENCE = 'notification-action';
 
-const signingKey = () =>
-  createHmac('sha256', process.env.JWT_SECRET || 'secret')
-    .update('openpumta:notification-action')
-    .digest();
+const signingKey = () => derivedKey('notification-action');
 
 export interface HabitAction {
   userId: number;

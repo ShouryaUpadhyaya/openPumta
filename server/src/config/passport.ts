@@ -4,9 +4,12 @@ import { Strategy as JwtStrategy } from 'passport-jwt';
 import { prisma } from '../../prisma/prismaClient.js';
 import { ApiError } from '../utils/ApiError.js';
 import { cached, userCacheKey } from '../utils/cache.js';
+import { jwtSecret, warnIfNoJwtSecret } from '../utils/jwtSecret.js';
 import { loginToken } from '../auth/googleUser.js';
 import type { GoogleProfile } from '../auth/appLogin.js';
 import 'dotenv/config';
+
+warnIfNoJwtSecret();
 
 const backendUrl = process.env.BACKEND_URL || 'http://localhost:4000';
 
@@ -40,7 +43,7 @@ passport.use(
   new JwtStrategy(
     {
       jwtFromRequest: loginToken,
-      secretOrKey: process.env.JWT_SECRET || 'secret',
+      secretOrKey: jwtSecret(),
     },
     async (jwtPayload: any, done: (error: any, user?: any, info?: any) => void) => {
       try {
