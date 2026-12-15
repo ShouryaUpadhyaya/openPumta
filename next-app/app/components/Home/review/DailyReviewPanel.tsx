@@ -9,10 +9,14 @@ import {
   useSubmitDailyRating,
   useUpdateReviewTemplate,
 } from '@/hooks/useRatings';
+import { useAiReviewSummary } from '@/hooks/useAiReviewSummary';
+import { hasEnoughReviewSummaryText } from '@/lib/aiReviewSummary';
+import { useAuthStore } from '@/store/useAuthStore';
 import { toast } from 'sonner';
 import debounce from 'lodash/debounce';
 import { Input } from '@/components/ui/input';
 import { DebouncedTextarea } from '../DailyRating/DebouncedTextarea';
+import DailySummaryCard from './DailySummaryCard';
 import Habits from '../Habits';
 
 // --- DEBOUNCED INPUT COMPONENT ---
@@ -94,6 +98,7 @@ export default function DailyReviewPanel({
 }: DailyReviewPanelProps) {
   const selectedDateStr = getLocalIsoDate(date);
   const isToday = selectedDateStr === getLocalIsoDate(new Date());
+  const userId = useAuthStore((s) => s.user?.id ?? null);
 
   const { data, isLoading, isFetching } = useDailyRatingByDate(selectedDateStr);
   const submitRating = useSubmitDailyRating();
@@ -106,8 +111,43 @@ export default function DailyReviewPanel({
   const [customQuestions, setCustomQuestions] = useState<CustomQuestion[]>([]);
 
   const [isTemplateEdited, setIsTemplateEdited] = useState(false);
+  const [isSyncingBeforeSummary, setIsSyncingBeforeSummary] = useState(false);
 
   const lastInitializedDate = useRef<string | null>(null);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingSaveRef = useRef<{
+    rating: number;
+    journal: string;
+    customQuestions: CustomQuestion[];
+  } | null>(null);
+  const inFlightSaveRef = useRef<Promise<unknown> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+      }
+    };
+  }, []);
+
+  const isLegacyContent = Array.isArray(data?.rating?.content);
+  const legacyDescription = data?.rating?.description || '';
+  const legacyContentSignature = isLegacyContent ? JSON.stringify(data?.rating?.content) : '';
+
+  const {
+    data: summaryResult,
+    isFetching: isGeneratingSummary,
+    error: summaryError,
+    refetch: refetchSummary,
+  } = useAiReviewSummary({
+    userId,
+    date: selectedDateStr,
+    rating,
+    journal: isLegacyContent ? '' : journal,
+    customQuestions: isLegacyContent ? [] : customQuestions,
+    description: legacyDescription,
+    legacyContentSignature,
+  });
 
   useEffect(() => {
     if (data && !isFetching && lastInitializedDate.current !== selectedDateStr) {
@@ -127,6 +167,7 @@ export default function DailyReviewPanel({
       }
 
       lastInitializedDate.current = selectedDateStr;
+      pendingSaveRef.current = null;
     }
   }, [data, isFetching, selectedDateStr]);
 
@@ -135,20 +176,69 @@ export default function DailyReviewPanel({
     saveData(newRating, journal, customQuestions);
   };
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const debouncedSaveContent = useCallback(
-    debounce((r: number, j: string, cq: CustomQuestion[]) => {
-      submitRating.mutate({
-        rating: r === 0 ? undefined : r,
-        date: selectedDateStr,
-        content: { journal: j, customQuestions: cq },
-      });
-    }, 1000),
-    [selectedDateStr, submitRating],
-  );
+  const persistReview = (r: number, j: string, cq: CustomQuestion[]) => {
+    pendingSaveRef.current = null;
+    const promise = submitRating.mutateAsync({
+      rating: r === 0 ? undefined : r,
+      date: selectedDateStr,
+      content: { journal: j, customQuestions: cq },
+    });
+    inFlightSaveRef.current = promise;
+    return promise.finally(() => {
+      if (inFlightSaveRef.current === promise) {
+        inFlightSaveRef.current = null;
+      }
+    });
+  };
 
   const saveData = (r: number, j: string, cq: CustomQuestion[]) => {
-    debouncedSaveContent(r, j, cq);
+    pendingSaveRef.current = { rating: r, journal: j, customQuestions: cq };
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+    }
+    saveTimerRef.current = setTimeout(() => {
+      saveTimerRef.current = null;
+      void persistReview(r, j, cq);
+    }, 1000);
+  };
+
+  const hasSummarizableContent = hasEnoughReviewSummaryText({
+    journal,
+    customQuestions,
+    description: legacyDescription,
+    isLegacyContent,
+    legacyBlocksCount: isLegacyContent ? (data?.rating?.content?.length ?? 0) : 0,
+  });
+
+  const handleGenerateSummary = async () => {
+    if (isSyncingBeforeSummary || isGeneratingSummary) return;
+
+    if (!isLegacyContent && pendingSaveRef.current) {
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      const pending = pendingSaveRef.current;
+      setIsSyncingBeforeSummary(true);
+      try {
+        await persistReview(pending.rating, pending.journal, pending.customQuestions);
+      } catch {
+        setIsSyncingBeforeSummary(false);
+        return;
+      }
+      setIsSyncingBeforeSummary(false);
+    } else if (inFlightSaveRef.current) {
+      setIsSyncingBeforeSummary(true);
+      try {
+        await inFlightSaveRef.current;
+      } catch {
+        setIsSyncingBeforeSummary(false);
+        return;
+      }
+      setIsSyncingBeforeSummary(false);
+    }
+
+    await refetchSummary();
   };
 
   const handleSaveAsTemplate = () => {
@@ -337,6 +427,15 @@ export default function DailyReviewPanel({
                 </div>
               ))}
             </div>
+
+            {/* AI Summary Section */}
+            <DailySummaryCard
+              summaryResult={summaryResult}
+              isGenerating={isSyncingBeforeSummary || isGeneratingSummary}
+              errorMessage={summaryError?.message ?? null}
+              hasContent={hasSummarizableContent}
+              onGenerate={handleGenerateSummary}
+            />
 
             {/* Habits Section */}
             <div className="flex flex-col gap-4 mb-20 lg:mb-4">
