@@ -10,6 +10,18 @@ import type { GoogleProfile } from './appLogin.js';
 export const loginToken = (req: Request): string | null =>
   req.cookies?.token || ExtractJwt.fromAuthHeaderAsBearerToken()(req);
 
+/** Whose login cookie this is, also when it has expired; null if it is missing or forged */
+export function loginTokenUserId(req: Request): number | null {
+  const token = loginToken(req);
+  if (!token) return null;
+  try {
+    const { id } = jwt.verify(token, jwtSecret(), { ignoreExpiration: true }) as jwt.JwtPayload;
+    return typeof id === 'number' ? id : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The guest account this request is logged in as, if any */
 async function currentGuest(req: Request) {
   const token = loginToken(req);

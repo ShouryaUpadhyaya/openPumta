@@ -203,3 +203,28 @@ describe('Google sign-in on the website', () => {
     expect(res.headers.location).toMatch(/\/login$/);
   });
 });
+
+describe('logout', () => {
+  const logout = (cookie?: string) => {
+    const req = request(app).post('/auth/logout');
+    return cookie ? req.set('Cookie', cookie) : req;
+  };
+  const pushToken = async () => (await findUser())?.expoPushToken;
+
+  it('stops pushes to the phone, even when the login has expired', async () => {
+    const user = await prisma.user.create({ data: { email } });
+    for (const expiresIn of ['7d', '-1d'] as const) {
+      await prisma.user.update({ where: { id: user.id }, data: { expoPushToken: `t-${email}` } });
+      const res = await logout(`token=${jwt.sign({ id: user.id }, secret, { expiresIn })}`);
+      expect(res.status).toBe(200);
+      expect(await pushToken()).toBeNull();
+    }
+  });
+
+  it('succeeds without a login and ignores a forged one', async () => {
+    const user = await prisma.user.create({ data: { email, expoPushToken: `t-${email}` } });
+    expect((await logout()).status).toBe(200);
+    expect((await logout(`token=${jwt.sign({ id: user.id }, 'wrong')}`)).status).toBe(200);
+    expect(await pushToken()).toBe(`t-${email}`);
+  });
+});
