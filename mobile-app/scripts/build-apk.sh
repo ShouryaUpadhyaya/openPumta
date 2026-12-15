@@ -10,6 +10,9 @@ cd "$(dirname "$0")/.."
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
 export NODE_ENV=production
 
+# Metro caches compiled files with EXPO_PUBLIC_* values baked in, so an old address could survive
+rm -rf "${TMPDIR:-/tmp}/metro-cache"
+
 npx expo prebuild -p android --no-install --clean
 
 cd android

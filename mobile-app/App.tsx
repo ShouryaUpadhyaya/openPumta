@@ -1,10 +1,14 @@
 import { useState, useEffect, useRef } from 'react';
-import { Linking, Platform, StyleSheet, StatusBar } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { Platform, StyleSheet, View } from 'react-native';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import { WebView } from 'react-native-webview';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
+import { colors, webOrigin } from './src/config';
+import { ErrorScreen } from './src/ErrorScreen';
+import { useKeyboardHeight, useWebViewShell } from './src/useWebViewShell';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -14,19 +18,6 @@ Notifications.setNotificationHandler({
     shouldSetBadge: false,
   }),
 });
-
-// Set this to your local IP address for development testing on physical devices.
-// E.g., http://192.168.1.100:3000
-// For iOS simulator, http://localhost:3000 works.
-// For Android emulator, http://10.0.2.2:3000 works.
-const webUrl = process.env.EXPO_PUBLIC_WEB_URL || 'https://openpumta.com/';
-// (RN's URL polyfill has no `origin`, so take it from the string)
-const webOrigin = webUrl.match(/^https?:\/\/[^/]+/)?.[0] ?? webUrl;
-
-// Links the WebView should hand to another app instead of loading itself
-const isExternalLink = (url: string) =>
-  !/^(https?|about|data|blob):/i.test(url) || // ntfy://, tg://, intent://, market://, mailto:
-  /^https?:\/\/(t\.me|telegram\.me|play\.google\.com|f-droid\.org)\//i.test(url);
 
 /** Shape of `data` the server attaches to reminders (server/src/notifications/channels.ts) */
 interface ReminderData {
@@ -42,9 +33,19 @@ const tokenScript = (token: string) => `
 `;
 
 export default function App() {
+  return (
+    <SafeAreaProvider>
+      <Shell />
+    </SafeAreaProvider>
+  );
+}
+
+function Shell() {
   const [expoPushToken, setExpoPushToken] = useState('');
-  const [sourceUri, setSourceUri] = useState(webUrl);
-  const webViewRef = useRef<WebView>(null);
+  const { webViewRef, webViewKey, webViewProps, setSourceUri, error, retrying, retry } =
+    useWebViewShell();
+  const insets = useSafeAreaInsets();
+  const keyboardHeight = useKeyboardHeight();
   const loadedRef = useRef(false);
   const handledResponseRef = useRef<string | null>(null);
   const lastResponse = Notifications.useLastNotificationResponse();
@@ -101,35 +102,38 @@ export default function App() {
   }, [lastResponse]);
 
   return (
-    <SafeAreaProvider>
-      <SafeAreaView style={styles.container}>
-        <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
+    <View
+      style={[
+        styles.container,
+        {
+          paddingTop: insets.top,
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
+          paddingBottom: Math.max(insets.bottom, keyboardHeight),
+        },
+      ]}
+    >
+      <StatusBar style="light" />
+      <View style={styles.webview}>
         <WebView
+          key={webViewKey}
           ref={webViewRef}
-          source={{ uri: sourceUri }}
+          {...webViewProps}
           onLoadEnd={() => {
             loadedRef.current = true;
             if (expoPushToken) webViewRef.current?.injectJavaScript(tokenScript(expoPushToken));
           }}
-          onShouldStartLoadWithRequest={(request) => {
-            if (!isExternalLink(request.url)) return true;
-            Linking.openURL(request.url).catch(() => {});
-            return false;
-          }}
-          onOpenWindow={(event) => {
-            Linking.openURL(event.nativeEvent.targetUrl).catch(() => {});
-          }}
           onMessage={(event) => {
-            // If the web app wants to talk back to the native shell, it uses:
-            // window.ReactNativeWebView.postMessage(...)
             console.log('Message from web app:', event.nativeEvent.data);
           }}
           style={styles.webview}
           allowsBackForwardNavigationGestures
           bounces={false}
+          overScrollMode="never"
         />
-      </SafeAreaView>
-    </SafeAreaProvider>
+        {error && <ErrorScreen error={error} retrying={retrying} onRetry={retry} />}
+      </View>
+    </View>
   );
 }
 
@@ -206,11 +210,6 @@ async function registerForPushNotificationsAsync() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#ffffff', // Match your web app's background color
-  },
-  webview: {
-    flex: 1,
-  },
+  container: { flex: 1, backgroundColor: colors.background },
+  webview: { flex: 1, backgroundColor: colors.background },
 });
