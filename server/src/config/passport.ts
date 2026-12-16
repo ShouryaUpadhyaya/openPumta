@@ -52,7 +52,7 @@ passport.use(
           prisma.user.findUnique({ where: { id: jwtPayload.id } }),
         );
 
-        if (user) {
+        if (user && !user.deleted) {
           return done(null, user);
         }
 

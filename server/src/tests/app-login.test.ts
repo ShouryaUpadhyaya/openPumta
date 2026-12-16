@@ -141,6 +141,14 @@ describe('Google sign-in from the Android app', () => {
     }
   });
 
+  it('brings a deleted account back', async () => {
+    const user = await prisma.user.create({ data: { email, deleted: true } });
+    const { verifier, challenge } = newKeys();
+    const res = await exchange({ code: await appCode(challenge), verifier });
+    expect(cookieUser(loginCookie(res)!)).toBe(user.id);
+    expect((await findUser())?.deleted).toBe(false);
+  });
+
   it('returns to the app when the user cancels at Google', async () => {
     const state = await startState(newKeys().challenge);
     const res = await request(app)
@@ -164,6 +172,24 @@ describe('Google sign-in on the website', () => {
     const guest = await prisma.user.create({ data: { isGuest: true } });
     await callback().set('Cookie', `token=${jwt.sign({ id: guest.id }, secret)}`);
     expect(await findUser()).toMatchObject({ id: guest.id, isGuest: false });
+  });
+
+  it('rejects the cookie of a deleted account until they sign in with Google again', async () => {
+    const user = await prisma.user.create({ data: { email, deleted: true } });
+    const cookie = `token=${jwt.sign({ id: user.id }, secret)}`;
+    const me = () => request(app).get('/auth/user').set('Cookie', cookie);
+    expect((await me()).status).toBe(401);
+
+    const res = await callback();
+    expect(cookieUser(loginCookie(res)!)).toBe(user.id);
+    expect((await me()).status).toBe(200);
+  });
+
+  it('does not upgrade a deleted guest', async () => {
+    const guest = await prisma.user.create({ data: { isGuest: true, deleted: true } });
+    await callback().set('Cookie', `token=${jwt.sign({ id: guest.id }, secret)}`);
+    expect((await findUser())?.id).not.toBe(guest.id);
+    await prisma.user.delete({ where: { id: guest.id } });
   });
 
   it('treats a state it did not sign as a website sign-in', async () => {
