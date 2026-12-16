@@ -4,6 +4,7 @@ import { ApiError } from '../utils/ApiError.js';
 import jwt from 'jsonwebtoken';
 import { prisma } from '../../prisma/prismaClient.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
+import { jwtSecret } from '../utils/jwtSecret.js';
 import {
   APP_AUTH_URL,
   isChallenge,
@@ -28,7 +29,7 @@ const setTokenCookie = (res: Response, token: string) => {
 };
 
 const logIn = (res: Response, userId: number) => {
-  const token = jwt.sign({ id: userId }, process.env.JWT_SECRET || 'secret', {
+  const token = jwt.sign({ id: userId }, jwtSecret(), {
     expiresIn: '7d',
   });
   setTokenCookie(res, token);

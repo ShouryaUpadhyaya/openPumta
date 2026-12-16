@@ -1,5 +1,6 @@
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import jwt from 'jsonwebtoken';
+import { derivedKey } from '../utils/jwtSecret.js';
 
 /**
  * Google sign-in for the Android app. Google refuses to run inside a WebView, so the app opens
@@ -22,10 +23,7 @@ export const APP_AUTH_URL = 'openpumta://auth';
 const STATE_AUDIENCE = 'app-login-state';
 const CODE_AUDIENCE = 'app-login-code';
 
-const signingKey = () =>
-  createHmac('sha256', process.env.JWT_SECRET || 'secret')
-    .update('openpumta:app-login')
-    .digest();
+const signingKey = () => derivedKey('app-login');
 
 const verify = (token: string, audience: string) =>
   jwt.verify(token, signingKey(), { audience }) as jwt.JwtPayload;
