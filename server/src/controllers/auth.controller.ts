@@ -4,6 +4,7 @@ import { ApiError } from '../utils/ApiError.js';
 import jwt from 'jsonwebtoken';
 import { prisma } from '../../prisma/prismaClient.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
+import { invalidate, userCacheKey } from '../utils/cache.js';
 import { jwtSecret } from '../utils/jwtSecret.js';
 import {
   APP_AUTH_URL,
@@ -14,7 +15,7 @@ import {
   signState,
   type GoogleProfile,
 } from '../auth/appLogin.js';
-import { findOrCreateGoogleUser, reactivate } from '../auth/googleUser.js';
+import { findOrCreateGoogleUser, loginTokenUserId, reactivate } from '../auth/googleUser.js';
 
 const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
 
@@ -109,11 +110,21 @@ export const getCurrentUser = asyncHandler(async (req: Request, res: Response) =
 });
 
 export const logout = asyncHandler(async (req: Request, res: Response) => {
+  const userId = loginTokenUserId(req);
+  if (userId !== null) {
+    try {
+      // This account's reminders should stop reaching a phone it is no longer signed in on
+      await prisma.user.updateMany({ where: { id: userId }, data: { expoPushToken: null } });
+      await invalidate(userCacheKey(userId));
+    } catch (err) {
+      console.error('Could not clear the push token on logout:', err);
+    }
+  }
+
   res.clearCookie('token', {
     path: '/',
     secure: true,
     sameSite: 'none',
   });
   res.json(new ApiResponse(200, { message: 'very nice loggout success' }, 'logged out'));
-  //console.log('logged out !!!1');
 });
