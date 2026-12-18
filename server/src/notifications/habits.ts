@@ -1,5 +1,6 @@
 import { prisma } from '../../prisma/prismaClient.js';
 import { bumpVersion, statsVersionKey } from '../utils/cache.js';
+import { withUserLock } from '../utils/userLock.js';
 import { dayWindow, logicalDate } from './time.js';
 
 /** The user fields that decide which logical day "now" is */
@@ -55,17 +56,22 @@ export async function completeHabit(
   if (!habit) return { status: 'not-found' };
 
   const { from, to } = dayWindow(date, user.timezone, user.startOfDay);
-  const existing = await prisma.habitTimeLog.findFirst({
-    where: { habitId, deleted: false, startedAt: { gte: from, lt: to } },
-    select: { id: true },
-  });
-  if (existing) return { status: 'already-done', habit };
-
   // Log "now" when it falls inside that day, otherwise the middle of it (as the web toggle does)
   const at = now >= from && now < to ? now : new Date((from.getTime() + to.getTime()) / 2);
-  await prisma.habitTimeLog.create({
-    data: { habitId, startedAt: at, endedAt: at, isBadDayPlan: badDay },
+  // Locked, or a double tap on "Done" would log the habit twice
+  const added = await withUserLock(user.id, async (tx) => {
+    const existing = await tx.habitTimeLog.findFirst({
+      where: { habitId, deleted: false, startedAt: { gte: from, lt: to } },
+      select: { id: true },
+    });
+    if (existing) return false;
+    await tx.habitTimeLog.create({
+      data: { habitId, startedAt: at, endedAt: at, isBadDayPlan: badDay },
+    });
+    return true;
   });
+  if (!added) return { status: 'already-done', habit };
+
   await bumpVersion(statsVersionKey(user.id));
   return { status: 'done', habit };
 }
