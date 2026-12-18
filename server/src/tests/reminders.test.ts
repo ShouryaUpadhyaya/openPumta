@@ -77,6 +77,15 @@ describe('runDueReminders', () => {
     expect(mine()[0].path).toBe('/review');
   });
 
+  it('logs a habit once when Done is tapped several times at once', async () => {
+    const habitId = habit('Read').id;
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () => completeHabit(user, habitId, '2026-11-10')),
+    );
+    expect(results.filter((r) => r.status === 'done')).toHaveLength(1);
+    expect(await prisma.habitTimeLog.count({ where: { habitId, deleted: false } })).toBe(1);
+  });
+
   it('skips the review reminder once that day has a review', async () => {
     await prisma.dailyRating.create({
       data: { userId: user.id, rating: 4, date: new Date('2026-11-10T00:00:00Z') },
