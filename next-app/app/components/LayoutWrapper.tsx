@@ -4,18 +4,12 @@ import React, { useSyncExternalStore } from 'react';
 import { usePathname } from 'next/navigation';
 import Navigation from '@/components/Navigation';
 import { useLayoutStore } from '@/store/useLayoutStore';
-import { useAuthStore } from '@/store/useAuthStore';
-import api from '@/lib/api';
+import { useNativeBridge } from '@/hooks/useNativeBridge';
 import { cn } from '@/lib/utils';
 
 import { OnboardingModal } from '@/components/onboarding/onboarding-modal';
 
 const emptySubscribe = () => () => {};
-
-const subscribeExpoToken = (onChange: () => void) => {
-  window.addEventListener('expoTokenReady', onChange);
-  return () => window.removeEventListener('expoTokenReady', onChange);
-};
 
 // Full-screen auth pages: no app nav (the mobile bottom bar covered the login form)
 const AUTH_ROUTES = ['/login', '/signup'];
@@ -30,21 +24,7 @@ export default function LayoutWrapper({ children }: { children: React.ReactNode 
     () => false,
   );
 
-  // Inside the Android app the WebView hands us a push token (window.EXPO_PUSH_TOKEN plus an
-  // event). Register it once we also know who is logged in, so it lands on the right account.
-  const userId = useAuthStore((s) => s.user?.id);
-  const expoPushToken = useSyncExternalStore(
-    subscribeExpoToken,
-    () => window.EXPO_PUSH_TOKEN ?? null,
-    () => null,
-  );
-
-  React.useEffect(() => {
-    if (!userId || !expoPushToken) return;
-    api.post('/users/push-token', { expoPushToken }).catch(() => {
-      // the api client already toasts the error
-    });
-  }, [userId, expoPushToken]);
+  useNativeBridge(isAuthRoute);
 
   return (
     <>
