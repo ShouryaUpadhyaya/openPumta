@@ -1,36 +1,28 @@
-import { useState, useEffect, useRef } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { AppState, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { WebView } from 'react-native-webview';
-import * as Device from 'expo-device';
+import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import * as Notifications from 'expo-notifications';
-import Constants from 'expo-constants';
+import { parseWebMessage, toPageScript, type AppMessage } from './src/bridge';
 import { colors, webOrigin } from './src/config';
 import { ErrorScreen } from './src/ErrorScreen';
+import {
+  clearAccount,
+  getStatus,
+  handleResponse,
+  openNotificationSettings,
+  replaceReminders,
+  requestPermission,
+  requestPermissionOnce,
+  sendTestNotification,
+  setUpNotifications,
+} from './src/notifications';
 import { useKeyboardHeight, useWebViewShell } from './src/useWebViewShell';
 
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
-});
-
-/** Shape of `data` the server attaches to reminders (server/src/notifications/channels.ts) */
-interface ReminderData {
-  path?: string;
-  donePath?: string;
-  badDayPath?: string;
-}
-
-const tokenScript = (token: string) => `
-  window.EXPO_PUSH_TOKEN = ${JSON.stringify(token)};
-  window.dispatchEvent(new CustomEvent('expoTokenReady', { detail: ${JSON.stringify(token)} }));
-  true;
-`;
+const notificationsReady = setUpNotifications().catch((e) =>
+  console.warn('Notification setup failed', e),
+);
 
 export default function App() {
   return (
@@ -41,64 +33,74 @@ export default function App() {
 }
 
 function Shell() {
-  const [expoPushToken, setExpoPushToken] = useState('');
   const { webViewRef, webViewKey, webViewProps, setSourceUri, error, retrying, retry } =
     useWebViewShell();
   const insets = useSafeAreaInsets();
   const keyboardHeight = useKeyboardHeight();
-  const loadedRef = useRef(false);
-  const handledResponseRef = useRef<string | null>(null);
-  const lastResponse = Notifications.useLastNotificationResponse();
 
-  useEffect(() => {
-    registerForPushNotificationsAsync().then((token) => {
-      if (token) setExpoPushToken(token);
-    });
-  }, []);
+  // Messages for the page wait here until it says hello
+  const pageReady = useRef(false);
+  const waiting = useRef<AppMessage[]>([]);
+  const send = (message: AppMessage) => {
+    if (pageReady.current) webViewRef.current?.injectJavaScript(toPageScript(message));
+    else waiting.current.push(message);
+  };
+  const sendStatus = async () => {
+    if (pageReady.current) send(await getStatus());
+  };
 
-  // Hand the token to the web app, which registers it for the logged-in account
-  useEffect(() => {
-    if (expoPushToken && loadedRef.current) {
-      webViewRef.current?.injectJavaScript(tokenScript(expoPushToken));
-    }
-  }, [expoPushToken]);
+  const onMessage = async ({ nativeEvent }: WebViewMessageEvent) => {
+    const message = parseWebMessage(nativeEvent.data, nativeEvent.url);
+    if (!message) return;
+    await notificationsReady;
 
-  const openPath = (path: string) => {
-    const url = webOrigin + path;
-    if (loadedRef.current) {
-      webViewRef.current?.injectJavaScript(`window.location.assign(${JSON.stringify(url)}); true;`);
-    } else {
-      setSourceUri(url);
+    switch (message.type) {
+      case 'hello':
+        pageReady.current = true;
+        await sendStatus();
+        waiting.current.splice(0).forEach(send);
+        break;
+      case 'reminders:replace':
+        await replaceReminders(message.userId, message.reminders);
+        if (message.reminders.length > 0 && (await requestPermissionOnce())) await sendStatus();
+        break;
+      case 'account:clear':
+        await clearAccount();
+        break;
+      case 'notifications:request':
+        await requestPermission();
+        await sendStatus();
+        break;
+      case 'notifications:settings':
+        await openNotificationSettings();
+        break;
+      case 'notifications:test':
+        await sendTestNotification();
+        break;
     }
   };
 
-  // A tap on a reminder opens its page; "Done" / "Did bad-day plan" ticks the habit off first
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active' || !pageReady.current) return;
+      void sendStatus(); // permission may have changed in Android's settings
+      send({ type: 'resume' });
+    });
+    return () => subscription.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const lastResponse = Notifications.useLastNotificationResponse();
   useEffect(() => {
     if (!lastResponse) return;
-    const { notification, actionIdentifier } = lastResponse;
-    const responseId = `${notification.request.identifier}:${actionIdentifier}`;
-    if (handledResponseRef.current === responseId) return;
-    handledResponseRef.current = responseId;
-
-    const data = notification.request.content.data as ReminderData;
-    const actionPath =
-      actionIdentifier === 'done'
-        ? data.donePath
-        : actionIdentifier === 'bad-day'
-          ? data.badDayPath
-          : undefined;
-
-    (async () => {
-      if (actionPath) {
-        try {
-          await fetch(webOrigin + actionPath, { method: 'POST' });
-        } catch (e) {
-          console.log('Failed to tick habit from notification', e);
-        }
-        Notifications.dismissNotificationAsync(notification.request.identifier).catch(() => {});
-      }
-      if (data.path) openPath(data.path);
-    })();
+    Notifications.clearLastNotificationResponse();
+    void handleResponse(lastResponse).then(({ path, ticked }) => {
+      if (ticked) send({ type: 'habits:changed' });
+      if (!path) return;
+      if (pageReady.current) send({ type: 'open', path });
+      else setSourceUri(webOrigin + path);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastResponse]);
 
   return (
@@ -119,13 +121,11 @@ function Shell() {
           key={webViewKey}
           ref={webViewRef}
           {...webViewProps}
-          onLoadEnd={() => {
-            loadedRef.current = true;
-            if (expoPushToken) webViewRef.current?.injectJavaScript(tokenScript(expoPushToken));
+          onRenderProcessGone={() => {
+            pageReady.current = false;
+            webViewProps.onRenderProcessGone();
           }}
-          onMessage={(event) => {
-            console.log('Message from web app:', event.nativeEvent.data);
-          }}
+          onMessage={onMessage}
           style={styles.webview}
           allowsBackForwardNavigationGestures
           bounces={false}
@@ -135,78 +135,6 @@ function Shell() {
       </View>
     </View>
   );
-}
-
-async function registerForPushNotificationsAsync() {
-  let token;
-
-  if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync('default', {
-      name: 'default',
-      importance: Notifications.AndroidImportance.MAX,
-      vibrationPattern: [0, 250, 250, 250],
-      lightColor: '#FF231F7C',
-    });
-    // Habit and daily review reminders: HIGH importance pops them up over other apps
-    await Notifications.setNotificationChannelAsync('reminders', {
-      name: 'Reminders',
-      description: 'Habit and daily review reminders',
-      importance: Notifications.AndroidImportance.HIGH,
-      vibrationPattern: [0, 250, 250, 250],
-      lightColor: '#FF231F7C',
-    });
-  }
-
-  // Action buttons on habit reminders; the server picks the category by whether the habit
-  // has a bad-day plan. They open the app, which is what lets the response handler run.
-  const done = {
-    identifier: 'done',
-    buttonTitle: '✅ Done',
-    options: { opensAppToForeground: true },
-  };
-  const badDay = {
-    identifier: 'bad-day',
-    buttonTitle: '🪫 Did bad-day plan',
-    options: { opensAppToForeground: true },
-  };
-  await Notifications.setNotificationCategoryAsync('habit-reminder', [done]);
-  await Notifications.setNotificationCategoryAsync('habit-reminder-bad-day', [done, badDay]);
-
-  if (Device.isDevice) {
-    const { status: existingStatus } = await Notifications.getPermissionsAsync();
-    let finalStatus = existingStatus;
-    if (existingStatus !== 'granted') {
-      const { status } = await Notifications.requestPermissionsAsync();
-      finalStatus = status;
-    }
-    if (finalStatus !== 'granted') {
-      console.log('Failed to get push token for push notification!');
-      return;
-    }
-
-    // Learn more about projectId: https://docs.expo.dev/push-notifications/push-notifications-setup/#configure-projectid
-    try {
-      const projectId =
-        Constants?.expoConfig?.extra?.eas?.projectId ?? Constants?.easConfig?.projectId;
-      if (!projectId) {
-        // Fallback for local development without EAS configured
-        token = (await Notifications.getExpoPushTokenAsync()).data;
-      } else {
-        token = (
-          await Notifications.getExpoPushTokenAsync({
-            projectId,
-          })
-        ).data;
-      }
-      console.log('Expo Push Token:', token);
-    } catch (e) {
-      console.log(e);
-    }
-  } else {
-    console.log('Must use physical device for Push Notifications');
-  }
-
-  return token;
 }
 
 const styles = StyleSheet.create({
