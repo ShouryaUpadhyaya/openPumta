@@ -36,6 +36,8 @@ export type WebMessage =
   /** A focus session or break is running until `endsAt`; replaces the previous one */
   | ({ type: 'timer:set' } & TimerAlert)
   | { type: 'timer:clear' }
+  /** Sign in with Google in the phone's browser; see server/src/auth/appLogin.ts */
+  | { type: 'auth:google'; challenge: string }
   | { type: 'notifications:request' }
   | { type: 'notifications:settings' }
   | { type: 'notifications:test' };
@@ -54,7 +56,9 @@ export type AppMessage =
   | { type: 'resume' }
   /** A notification button ticked a habit off */
   | { type: 'habits:changed' }
-  | { type: 'open'; path: string };
+  | { type: 'open'; path: string }
+  /** Google sign-in is done; the page swaps the code for its login cookie */
+  | { type: 'auth:code'; code: string };
 
 /** Android allows 500 alarms per app; the next sync tops the list up again */
 export const MAX_REMINDERS = 200;
@@ -134,6 +138,11 @@ export function parseWebMessage(data: string, url: string, now = Date.now()): We
           .slice(0, MAX_REMINDERS),
       };
     }
+    case 'auth:google': {
+      const { challenge } = message;
+      if (typeof challenge !== 'string' || !/^[\w-]{43}$/.test(challenge)) return null;
+      return { type: 'auth:google', challenge };
+    }
     case 'timer:set': {
       const { endsAt } = message;
       const title = text(message.title, 200);
@@ -145,6 +154,10 @@ export function parseWebMessage(data: string, url: string, now = Date.now()): We
       return null;
   }
 }
+
+/** The login code in openpumta://auth?code=…, or null for any other link */
+export const loginCodeFrom = (url: string | null): string | null =>
+  url?.match(/^openpumta:\/\/auth\/?\?code=([\w.-]{1,4000})$/)?.[1] ?? null;
 
 /** JavaScript that hands `message` to the page */
 export const toPageScript = (message: AppMessage) =>

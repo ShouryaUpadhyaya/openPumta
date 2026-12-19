@@ -3,8 +3,10 @@ import { AppState, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
+import { useLinkingURL } from 'expo-linking';
 import * as Notifications from 'expo-notifications';
-import { parseWebMessage, toPageScript, type AppMessage } from './src/bridge';
+import * as WebBrowser from 'expo-web-browser';
+import { loginCodeFrom, parseWebMessage, toPageScript, type AppMessage } from './src/bridge';
 import { colors, webOrigin } from './src/config';
 import { ErrorScreen } from './src/ErrorScreen';
 import {
@@ -69,6 +71,14 @@ function Shell() {
       case 'account:clear':
         await clearAccount();
         break;
+      case 'auth:google':
+        // Google refuses to sign in inside a WebView. The browser ends at openpumta://auth,
+        // which comes in through useLinkingURL below, even if Android closed us meanwhile.
+        await WebBrowser.openBrowserAsync(
+          `${webOrigin}/api/auth/google?app_challenge=${message.challenge}`,
+          { createTask: false, toolbarColor: colors.background },
+        );
+        break;
       case 'timer:set':
         await setTimerAlert(message);
         break;
@@ -99,6 +109,15 @@ function Shell() {
     return () => subscription.remove();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Unlike React Native's own Linking, this also has the link when Android closed the app while
+  // the browser was open and restarts it for the link
+  const link = useLinkingURL();
+  useEffect(() => {
+    const code = loginCodeFrom(link);
+    if (code) send({ type: 'auth:code', code });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [link]);
 
   const lastResponse = Notifications.useLastNotificationResponse();
   useEffect(() => {

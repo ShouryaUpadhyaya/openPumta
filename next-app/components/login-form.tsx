@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useRouter } from 'next/navigation';
 import { useQueryClient, useMutation } from '@tanstack/react-query';
-import api from '@/lib/api';
+import { signInWithGoogle } from '@/lib/googleSignIn';
 
 export function LoginForm({ className, ...props }: React.ComponentProps<'div'>) {
   const { user, loading, fetchUser, guestLogin, logout } = useAuthStore();
@@ -19,7 +19,7 @@ export function LoginForm({ className, ...props }: React.ComponentProps<'div'>) 
   }, [fetchUser]);
   const queryClient = useQueryClient();
   const loginMutation = useMutation({
-    mutationFn: async () => (window.location.href = '/api/auth/google'),
+    mutationFn: signInWithGoogle,
     onSuccess: async () => {
       console.log('inside onSuccess login');
       localStorage.removeItem('REACT_QUERY_OFFLINE_CACHE');

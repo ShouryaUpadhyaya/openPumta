@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
+import { finishGoogleSignIn } from '@/lib/googleSignIn';
 import {
   connectNativeApp,
   postToNative,
@@ -89,6 +90,9 @@ export function useNativeBridge(isAuthRoute: boolean) {
           break;
         case 'open':
           if (message.path !== pathnameRef.current) router.push(message.path);
+          break;
+        case 'auth:code':
+          void finishGoogleSignIn(message.code);
           break;
       }
     };

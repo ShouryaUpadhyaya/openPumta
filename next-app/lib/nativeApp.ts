@@ -21,6 +21,7 @@ type WebMessage =
   | { type: 'account:clear' }
   | { type: 'timer:set'; endsAt: number; title: string; body: string }
   | { type: 'timer:clear' }
+  | { type: 'auth:google'; challenge: string }
   | { type: 'notifications:request' }
   | { type: 'notifications:settings' }
   | { type: 'notifications:test' };
@@ -38,7 +39,8 @@ export type NativeMessage =
   | ({ type: 'status' } & NativeStatus)
   | { type: 'resume' }
   | { type: 'habits:changed' }
-  | { type: 'open'; path: string };
+  | { type: 'open'; path: string }
+  | { type: 'auth:code'; code: string };
 
 /** `status` is null in a browser, and in versions of the app that can't talk to the page */
 export const useNativeApp = create<{ status: NativeStatus | null }>(() => ({ status: null }));

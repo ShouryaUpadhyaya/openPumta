@@ -7,6 +7,7 @@
     "expo-constants": "~18.0.14",
     "expo-device": "~8.0.10",
     "expo-file-system": "~19.0.24",
+    "expo-linking": "~8.0.12",
     "expo-notifications": "~0.32.17",
     "expo-sharing": "~14.0.8",
     "expo-splash-screen": "~31.0.13",
