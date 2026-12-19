@@ -18,7 +18,9 @@ import {
   useUnlinkTelegram,
   useUpdateNotificationSettings,
   type NotificationChannel,
+  type NotificationSettings as Settings,
 } from '@/hooks/useNotifications';
+import { postToNative, useNativeApp } from '@/lib/nativeApp';
 
 const DEFAULT_REVIEW_TIME = '21:30';
 
@@ -64,6 +66,96 @@ function ChannelBlock({
       <div className="text-xs text-muted-foreground leading-relaxed">{description}</div>
       {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
     </div>
+  );
+}
+
+/** Reminders from the OpenPumta app; inside the app it also shows what Android allows */
+function AndroidAppBlock({
+  push,
+  switchPending,
+  onSwitch,
+  testPending,
+  onTestPush,
+}: {
+  push: Settings['push'];
+  switchPending: boolean;
+  onSwitch: (on: boolean) => void;
+  testPending: boolean;
+  onTestPush: () => void;
+}) {
+  const phone = useNativeApp((s) => s.status);
+  const blocked = phone !== null && !phone.granted;
+
+  let label: string;
+  let description: string;
+  if (phone) {
+    label = blocked ? 'Not allowed' : push.enabled ? 'On' : 'Off';
+    description = !blocked
+      ? 'This phone shows your reminders with a Done button, also without an internet connection. Open the app at least once a week to keep them coming.'
+      : phone.canAskAgain
+        ? 'Allow notifications so this phone can show your reminders and tell you when a session ends.'
+        : "Notifications are blocked for OpenPumta. Turn them on in your phone's settings.";
+  } else {
+    label = !push.registered ? 'In the app' : push.enabled ? 'On' : 'Off';
+    description = push.registered
+      ? 'Your phone is registered for push notifications from the OpenPumta app.'
+      : 'Open OpenPumta in the Android app and allow notifications; your phone sets itself up.';
+  }
+
+  return (
+    <ChannelBlock
+      icon={Smartphone}
+      title="OpenPumta Android app"
+      status={
+        <StatusPill on={push.enabled && (phone ? !blocked : push.registered)} label={label} />
+      }
+      description={description}
+    >
+      {blocked ? (
+        <Button
+          type="button"
+          size="sm"
+          className="rounded-lg"
+          onClick={() =>
+            postToNative({
+              type: phone.canAskAgain ? 'notifications:request' : 'notifications:settings',
+            })
+          }
+        >
+          {phone.canAskAgain ? 'Allow notifications' : 'Open phone settings'}
+        </Button>
+      ) : (
+        (phone || push.registered) && (
+          <>
+            <div className="flex items-center gap-2 mr-2">
+              <Switch
+                id="push-reminders"
+                checked={push.enabled}
+                disabled={switchPending}
+                onCheckedChange={onSwitch}
+              />
+              <Label htmlFor="push-reminders" className="text-xs">
+                Send reminders here
+              </Label>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="rounded-lg"
+              onClick={() =>
+                phone && !phone.pushToken
+                  ? postToNative({ type: 'notifications:test' })
+                  : onTestPush()
+              }
+              disabled={testPending || !push.enabled}
+            >
+              Send test
+            </Button>
+          </>
+        )
+      )}
+    </ChannelBlock>
   );
 }
 
@@ -395,51 +487,13 @@ export function NotificationSettings() {
                 )}
               </ChannelBlock>
 
-              <ChannelBlock
-                icon={Smartphone}
-                title="OpenPumta Android app"
-                status={
-                  <StatusPill
-                    on={settings.push.registered && settings.push.enabled}
-                    label={
-                      !settings.push.registered ? 'No device' : settings.push.enabled ? 'On' : 'Off'
-                    }
-                  />
-                }
-                description={
-                  settings.push.registered
-                    ? 'Your phone is registered for push notifications from the OpenPumta app.'
-                    : 'Open OpenPumta in the Android app and allow notifications; your phone registers itself.'
-                }
-              >
-                {settings.push.registered && (
-                  <>
-                    <div className="flex items-center gap-2 mr-2">
-                      <Switch
-                        id="push-reminders"
-                        checked={settings.push.enabled}
-                        disabled={updateSettings.isPending}
-                        onCheckedChange={(on) =>
-                          updateSettings.mutate({ pushRemindersEnabled: on })
-                        }
-                      />
-                      <Label htmlFor="push-reminders" className="text-xs">
-                        Send reminders here
-                      </Label>
-                    </div>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      className="rounded-lg"
-                      onClick={() => test('push')}
-                      disabled={sendTest.isPending || !settings.push.enabled}
-                    >
-                      Send test
-                    </Button>
-                  </>
-                )}
-              </ChannelBlock>
+              <AndroidAppBlock
+                push={settings.push}
+                switchPending={updateSettings.isPending}
+                onSwitch={(on) => updateSettings.mutate({ pushRemindersEnabled: on })}
+                testPending={sendTest.isPending}
+                onTestPush={() => test('push')}
+              />
             </div>
           </>
         )}
