@@ -19,6 +19,8 @@ type WebMessage =
   | { type: 'hello' }
   | { type: 'reminders:replace'; userId: number; reminders: UpcomingReminder[] }
   | { type: 'account:clear' }
+  | { type: 'timer:set'; endsAt: number; title: string; body: string }
+  | { type: 'timer:clear' }
   | { type: 'notifications:request' }
   | { type: 'notifications:settings' }
   | { type: 'notifications:test' };
@@ -46,6 +48,40 @@ export const isNativeApp = () => useNativeApp.getState().status !== null;
 export const postToNative = (message: WebMessage) =>
   window.ReactNativeWebView?.postMessage(JSON.stringify(message));
 
+/** Have the app ask for notification permission; resolves with whether it is granted */
+export function requestNativePermission(): Promise<boolean> {
+  if (useNativeApp.getState().status?.granted) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    // The app answers every request with a fresh status
+    const unsubscribe = useNativeApp.subscribe(({ status }) => {
+      unsubscribe();
+      resolve(status?.granted ?? false);
+    });
+    postToNative({ type: 'notifications:request' });
+  });
+}
+
+type Permission = 'default' | 'granted' | 'denied';
+
+/**
+ * WebViews have no Notification API, which would leave the timer's "Desktop Notifications"
+ * switch unusable. Stand in for it: permission is the app's, and showing one is left to the app,
+ * which has the alert scheduled already (useNativeTimerAlert).
+ */
+function installNotificationApi() {
+  if ('Notification' in window) return;
+  class NativeNotification {
+    static get permission(): Permission {
+      const { status } = useNativeApp.getState();
+      if (status?.granted) return 'granted';
+      return status?.canAskAgain ? 'default' : 'denied';
+    }
+    static requestPermission = async (): Promise<Permission> =>
+      (await requestNativePermission()) ? 'granted' : 'denied';
+  }
+  Object.assign(window, { Notification: NativeNotification });
+}
+
 /** Say hello to the app and pass on what it sends. Returns the cleanup. */
 export function connectNativeApp(onMessage: (message: NativeMessage) => void) {
   if (!window.ReactNativeWebView) return () => {};
@@ -54,6 +90,7 @@ export function connectNativeApp(onMessage: (message: NativeMessage) => void) {
     if (message.type === 'status') {
       const { granted, canAskAgain, pushToken } = message;
       useNativeApp.setState({ status: { granted, canAskAgain, pushToken } });
+      installNotificationApi();
     }
     onMessage(message);
   };

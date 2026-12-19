@@ -9,6 +9,7 @@ import { colors, webOrigin } from './src/config';
 import { ErrorScreen } from './src/ErrorScreen';
 import {
   clearAccount,
+  dismissTimerAlerts,
   getStatus,
   handleResponse,
   openNotificationSettings,
@@ -16,6 +17,7 @@ import {
   requestPermission,
   requestPermissionOnce,
   sendTestNotification,
+  setTimerAlert,
   setUpNotifications,
 } from './src/notifications';
 import { useKeyboardHeight, useWebViewShell } from './src/useWebViewShell';
@@ -67,6 +69,12 @@ function Shell() {
       case 'account:clear':
         await clearAccount();
         break;
+      case 'timer:set':
+        await setTimerAlert(message);
+        break;
+      case 'timer:clear':
+        await setTimerAlert(null);
+        break;
       case 'notifications:request':
         await requestPermission();
         await sendStatus();
@@ -82,7 +90,9 @@ function Shell() {
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state !== 'active' || !pageReady.current) return;
+      if (state !== 'active') return;
+      void dismissTimerAlerts();
+      if (!pageReady.current) return;
       void sendStatus(); // permission may have changed in Android's settings
       send({ type: 'resume' });
     });
