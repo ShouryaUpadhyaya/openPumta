@@ -9,6 +9,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { loginCodeFrom, parseWebMessage, toPageScript, type AppMessage } from './src/bridge';
 import { colors, webOrigin } from './src/config';
 import { ErrorScreen } from './src/ErrorScreen';
+import { shareFile } from './src/files';
 import {
   clearAccount,
   dismissTimerAlerts,
@@ -84,6 +85,9 @@ function Shell() {
         break;
       case 'timer:clear':
         await setTimerAlert(null);
+        break;
+      case 'file:save':
+        await shareFile(message.name, message.mimeType, message.base64);
         break;
       case 'notifications:request':
         await requestPermission();

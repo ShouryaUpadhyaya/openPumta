@@ -22,6 +22,7 @@ type WebMessage =
   | { type: 'timer:set'; endsAt: number; title: string; body: string }
   | { type: 'timer:clear' }
   | { type: 'auth:google'; challenge: string }
+  | { type: 'file:save'; name: string; mimeType: string; base64: string }
   | { type: 'notifications:request' }
   | { type: 'notifications:settings' }
   | { type: 'notifications:test' };
@@ -84,6 +85,32 @@ function installNotificationApi() {
   Object.assign(window, { Notification: NativeNotification });
 }
 
+/**
+ * A WebView silently ignores <a download href="blob:…">, which is how the data export works.
+ * Catch those clicks and let the app offer the file to save or share.
+ */
+function saveBlobDownloads(event: MouseEvent) {
+  const link = (event.target as Element | null)?.closest?.<HTMLAnchorElement>('a[download]');
+  if (!link?.href.startsWith('blob:')) return;
+  event.preventDefault();
+  const name = link.download;
+  // Started right away: the page revokes the address as soon as the click returns
+  fetch(link.href)
+    .then((res) => res.blob())
+    .then((blob) => {
+      const reader = new FileReader();
+      reader.onload = () =>
+        postToNative({
+          type: 'file:save',
+          name,
+          mimeType: blob.type.split(';')[0],
+          base64: String(reader.result).split(',')[1] ?? '',
+        });
+      reader.readAsDataURL(blob);
+    })
+    .catch((e) => console.error('Could not hand the file to the app', e));
+}
+
 /** Say hello to the app and pass on what it sends. Returns the cleanup. */
 export function connectNativeApp(onMessage: (message: NativeMessage) => void) {
   if (!window.ReactNativeWebView) return () => {};
@@ -93,6 +120,7 @@ export function connectNativeApp(onMessage: (message: NativeMessage) => void) {
       const { granted, canAskAgain, pushToken } = message;
       useNativeApp.setState({ status: { granted, canAskAgain, pushToken } });
       installNotificationApi();
+      document.addEventListener('click', saveBlobDownloads, true); // adding it twice is a no-op
     }
     onMessage(message);
   };

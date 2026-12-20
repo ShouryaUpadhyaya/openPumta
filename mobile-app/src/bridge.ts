@@ -38,6 +38,8 @@ export type WebMessage =
   | { type: 'timer:clear' }
   /** Sign in with Google in the phone's browser; see server/src/auth/appLogin.ts */
   | { type: 'auth:google'; challenge: string }
+  /** Save or share a file the page made, e.g. the data export */
+  | { type: 'file:save'; name: string; mimeType: string; base64: string }
   | { type: 'notifications:request' }
   | { type: 'notifications:settings' }
   | { type: 'notifications:test' };
@@ -64,6 +66,7 @@ export type AppMessage =
 export const MAX_REMINDERS = 200;
 const MAX_AHEAD_MS = 15 * 86_400_000;
 const MAX_TIMER_MS = 86_400_000;
+const MAX_FILE_CHARS = 40_000_000; // about 30 MB
 
 type Json = Record<string, unknown>;
 
@@ -142,6 +145,25 @@ export function parseWebMessage(data: string, url: string, now = Date.now()): We
       const { challenge } = message;
       if (typeof challenge !== 'string' || !/^[\w-]{43}$/.test(challenge)) return null;
       return { type: 'auth:google', challenge };
+    }
+    case 'file:save': {
+      const { name, mimeType, base64 } = message;
+      if (typeof name !== 'string' || typeof base64 !== 'string') return null;
+      if (base64.length > MAX_FILE_CHARS || !/^[A-Za-z0-9+/]*={0,2}$/.test(base64)) return null;
+      return {
+        type: 'file:save',
+        // A plain file name: no folders, no leading dot
+        name:
+          name
+            .replace(/[^\w.\- ]+/g, '_')
+            .replace(/^[.\s]+/, '')
+            .slice(-100) || 'download',
+        mimeType:
+          typeof mimeType === 'string' && /^[\w.+-]+\/[\w.+-]+$/.test(mimeType)
+            ? mimeType
+            : 'application/octet-stream',
+        base64,
+      };
     }
     case 'timer:set': {
       const { endsAt } = message;
