@@ -9,7 +9,7 @@ Reminders go to every channel a user has set up:
 | ------------------------- | --------------------------------------------------------- | --------------------------------------------- |
 | **Telegram bot**          | Settings → Notifications → _Connect Telegram_ → **Start** | ✅ button on the reminder, or type `done gym` |
 | **ntfy** (open source)    | Settings → _Set up ntfy_ → install ntfy → _Subscribe_     | **Done** button on the notification           |
-| **OpenPumta Android app** | Open the app and allow notifications (registers itself)   | **✅ Done** button on the notification        |
+| **OpenPumta Android app** | Open the app and allow notifications                      | **✅ Done** button on the notification        |
 
 Times are set per habit in **Edit habit → Time to do it**, and for the review in
 **Settings → Notifications**. All times are local to the user's timezone, which the web app
@@ -52,26 +52,26 @@ The **Done** button is an ntfy `http` action that POSTs to
 `${FRONTEND_URL}/api/notifications/action/<signed token>` from the phone, so it only works when
 `FRONTEND_URL` is reachable from the phone (i.e. not `localhost`).
 
-### Android app (Expo push)
+### Android app
 
-The server side needs nothing. The **app build** needs Firebase Cloud Messaging credentials,
-or Expo can't deliver to Android:
+Nothing to set up. The app fetches the coming week from `GET /api/notifications/upcoming` and
+schedules it on the phone; see [MOBILE_APP.md](MOBILE_APP.md). The server then doesn't push to
+that user, so nothing arrives twice.
+
+#### Optional: Expo push
+
+To have the server send them instead, the **app build** needs Firebase Cloud Messaging
+credentials, or Expo can't deliver to Android:
 
 1. Create a Firebase project, add an Android app with the package from `mobile-app/app.json`
    (`com.openpumta.app`), download `google-services.json` into `mobile-app/`, and add
    `"googleServicesFile": "./google-services.json"` under `expo.android` in `app.json`.
 2. Upload an FCM v1 service-account key to EAS: `eas credentials` → Android → Google Service
    Account → FCM V1.
-3. Rebuild the app (`eas build -p android`).
+3. Set `extra.pushReminders` to `true` in `app.json` and rebuild the app.
 
-Guide: <https://docs.expo.dev/push-notifications/fcm-credentials/>. If you don't want Firebase,
-ntfy covers Android on its own (its F-Droid build doesn't use Google services at all).
-
-The app creates a `reminders` notification channel (high importance, pops up over other
-apps) and two notification categories, `habit-reminder` and `habit-reminder-bad-day`, which add
-the action buttons. Note `mobile-app/App.tsx` imports `expo-constants`, which is not in
-`mobile-app/package.json` and only resolves through npm hoisting; run
-`npx expo install expo-constants` if a build can't find it.
+Guide: <https://docs.expo.dev/push-notifications/fcm-credentials/>. An account has one push
+token, so only the phone that opened the app last gets them, and logging out anywhere stops them.
 
 ---
 
@@ -83,6 +83,8 @@ the action buttons. Note `mobile-app/App.tsx` imports `expo-constants`, which is
                                      │   │ /api/telegram/webhook    ▼
                                      │   └──────── Telegram ◀── channels.ts ──▶ ntfy ──▶ phone
  phone "Done" button ──POST /api/notifications/action/<token>──▶ habits.ts   └──▶ Expo ──▶ app
+                                                                        (only in push mode)
+ Android app ──GET /api/notifications/upcoming──▶ next 7 days ──▶ alarms on the phone
 ```
 
 Code lives in `server/src/notifications/`:
@@ -94,7 +96,7 @@ Code lives in `server/src/notifications/`:
 | `channels.ts`    | One `ReminderMessage`, rendered per channel (Telegram, ntfy, Expo); one failing never blocks others |
 | `telegramBot.ts` | Linking, `done`/`undo` by name, `/habits` checklist, buttons, webhook/polling                       |
 | `habits.ts`      | Tick/untick a habit for a logical day; fuzzy habit-name matching                                    |
-| `actionToken.ts` | Signed, 3-day tokens behind the cookie-less "Done" buttons                                          |
+| `actionToken.ts` | Signed tokens behind the cookie-less "Done" buttons, valid until 3 days after the reminder          |
 
 **Due window.** A reminder is due from its time until 15 minutes after, so a restart or a slow
 tick still sends it (late) but setting an 08:00 reminder at 15:00 doesn't fire it immediately.
@@ -117,6 +119,8 @@ hourly.
 - Telegram linking uses a single-use code that expires after 15 minutes (`TelegramLinkCode`).
   A chat belongs to one account: linking it moves it from any account that had it before.
 - Bot actions resolve the user from the chat id, and every habit lookup checks `userId`.
+- Set `JWT_SECRET` in production. Without it a well-known default is used, anyone could sign
+  logins and action tokens, and the API prints a warning at every start.
 - Action tokens are signed with a key derived from `JWT_SECRET` but different from the login
   key, so neither kind of token can stand in for the other. They are accepted by POST only.
 
@@ -145,6 +149,8 @@ with buttons.
 | `DELETE /api/notifications/telegram`      | cookie        | Unlink Telegram                                                 |
 | `POST` / `DELETE /api/notifications/ntfy` | cookie        | Create (or rotate) / remove the ntfy topic                      |
 | `POST /api/notifications/test`            | cookie        | `{ channel? }`: send a test; returns per-channel result         |
+| `GET /api/notifications/upcoming?days=7`  | cookie        | What the Android app should schedule (1–14 days)                |
+| `DELETE /api/notifications/push`          | cookie        | Forget the Expo push token                                      |
 | `POST /api/notifications/action/:token`   | signed token  | Tick a habit off from a notification button                     |
 | `POST /api/telegram/webhook`              | secret header | Telegram updates (webhook mode)                                 |
 | `PATCH /api/habits/:id`                   | cookie        | `reminderTime: "HH:MM" \| null` (also on create)                |
