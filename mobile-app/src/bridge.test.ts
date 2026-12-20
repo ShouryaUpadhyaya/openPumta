@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_REMINDERS, parseWebMessage, toPageScript } from './bridge';
+import { loginCodeFrom, MAX_REMINDERS, parseWebMessage, toPageScript } from './bridge';
 import { isAppUrl } from './config';
 
 const ORIGIN = 'https://openpumta.com';
@@ -100,6 +100,14 @@ describe('parseWebMessage', () => {
     expect(parse({ ...alert, title: undefined })).toBeNull();
   });
 
+  it('starts a sign-in only with a proper challenge', () => {
+    const message = { type: 'auth:google', challenge: 'a-_'.repeat(14) + 'b' };
+    expect(parse(message)).toEqual(message);
+    for (const challenge of ['', 'short', `${'a'.repeat(42)}&`, 'a'.repeat(44), 5]) {
+      expect(parse({ ...message, challenge })).toBeNull();
+    }
+  });
+
   it('keeps the soonest reminders when there are too many', () => {
     const reminders = Array.from({ length: MAX_REMINDERS + 50 }, (_, i) =>
       reminder({ id: `r:${i}`, at: new Date(NOW + (1000 - i) * 60_000).toISOString() }),
@@ -109,6 +117,20 @@ describe('parseWebMessage', () => {
     expect(kept).toHaveLength(MAX_REMINDERS);
     expect(kept[0].id).toBe(`r:${MAX_REMINDERS + 49}`);
   });
+});
+
+it('finds the login code in the link that ends a sign-in', () => {
+  expect(loginCodeFrom('openpumta://auth?code=aa.b-b.c_c')).toBe('aa.b-b.c_c');
+  for (const url of [
+    null,
+    'openpumta://auth?error=cancelled',
+    'openpumta://auth?code=',
+    'openpumta://other?code=x',
+    'https://openpumta.com/auth?code=x',
+    'openpumta://auth?code=x&next=y',
+  ]) {
+    expect(loginCodeFrom(url)).toBeNull();
+  }
 });
 
 it('sends messages to the page as data, not code', () => {
