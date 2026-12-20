@@ -91,6 +91,15 @@ describe('parseWebMessage', () => {
     expect(parseOne({ title: 'x'.repeat(5000) })!.title).toHaveLength(200);
   });
 
+  it('reads a timer alert and rejects impossible ones', () => {
+    const alert = { type: 'timer:set', endsAt: NOW + 60_000, title: 'Break over', body: 'Go' };
+    expect(parse(alert)).toEqual(alert);
+    for (const endsAt of [NOW, NOW + 0.5, NOW + 2 * 86_400_000, '5', null]) {
+      expect(parse({ ...alert, endsAt })).toBeNull();
+    }
+    expect(parse({ ...alert, title: undefined })).toBeNull();
+  });
+
   it('keeps the soonest reminders when there are too many', () => {
     const reminders = Array.from({ length: MAX_REMINDERS + 50 }, (_, i) =>
       reminder({ id: `r:${i}`, at: new Date(NOW + (1000 - i) * 60_000).toISOString() }),

@@ -1,13 +1,16 @@
-import { Alert, Linking, Platform } from 'react-native';
+import { Alert, AppState, Linking, Platform } from 'react-native';
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import { File, Paths } from 'expo-file-system';
 import * as Notifications from 'expo-notifications';
-import { isActionPath, isPath, type AppMessage, type Reminder } from './bridge';
+import { isActionPath, isPath, type AppMessage, type Reminder, type TimerAlert } from './bridge';
 import { webOrigin } from './config';
 
 const CHANNEL = 'reminders';
+const TIMER_CHANNEL = 'timer';
 const REMINDER_PREFIX = 'reminder:';
+/** Followed by the end time, so an alert can be recognised as due from its id alone */
+const TIMER_PREFIX = 'timer:';
 const COLOR = '#ff5c00';
 
 /**
@@ -17,13 +20,17 @@ const COLOR = '#ff5c00';
  */
 const usesPush = Constants.expoConfig?.extra?.pushReminders === true;
 
+// Only asked while the app is on screen, where the page itself says that the timer ended
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
+  handleNotification: async ({ request }) => {
+    const show = !request.identifier.startsWith(TIMER_PREFIX);
+    return {
+      shouldShowBanner: show,
+      shouldShowList: show,
+      shouldPlaySound: show,
+      shouldSetBadge: false,
+    };
+  },
 });
 
 /** Channels and buttons. Android wants a channel before it asks for permission. */
@@ -34,6 +41,13 @@ export async function setUpNotifications() {
       description: 'Habit and daily review reminders',
       importance: Notifications.AndroidImportance.HIGH,
       vibrationPattern: [0, 250, 250, 250],
+      lightColor: COLOR,
+    });
+    await Notifications.setNotificationChannelAsync(TIMER_CHANNEL, {
+      name: 'Timer',
+      description: 'When a focus session or break ends',
+      importance: Notifications.AndroidImportance.HIGH,
+      vibrationPattern: [0, 400, 200, 400],
       lightColor: COLOR,
     });
     // Left over from version 1.0, never used
@@ -149,6 +163,52 @@ export const replaceReminders = (userId: number, reminders: Reminder[]) =>
       }
     }
   });
+
+/**
+ * Alert when the running session ends, or none for null. The page can't do this itself: Android
+ * stops its timers in the background.
+ */
+export const setTimerAlert = (alert: TimerAlert | null) =>
+  enqueue(async () => {
+    const identifier = alert && TIMER_PREFIX + alert.endsAt;
+    const onScreen = AppState.currentState === 'active';
+
+    for (const scheduled of await Notifications.getAllScheduledNotificationsAsync()) {
+      if (!scheduled.identifier.startsWith(TIMER_PREFIX)) continue;
+      if (scheduled.identifier === identifier) continue;
+      // With auto-start on, the page may move on to the break moments before Android rings for
+      // the session. Off screen that ring is the only alert, so let it through.
+      const endsAt = Number(scheduled.identifier.slice(TIMER_PREFIX.length));
+      if (!onScreen && endsAt <= Date.now() + 1000) continue;
+      await Notifications.cancelScheduledNotificationAsync(scheduled.identifier);
+    }
+
+    if (!alert || !identifier) return;
+    await Notifications.scheduleNotificationAsync({
+      identifier,
+      content: {
+        title: alert.title,
+        body: alert.body,
+        color: COLOR,
+        priority: Notifications.AndroidNotificationPriority.HIGH,
+        data: { path: '/pomodoro' },
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DATE,
+        date: alert.endsAt,
+        channelId: TIMER_CHANNEL,
+      },
+    });
+  });
+
+/** Back in the app: the page shows the timer, so its alerts are done */
+export async function dismissTimerAlerts() {
+  for (const { request } of await Notifications.getPresentedNotificationsAsync()) {
+    if (request.identifier.startsWith(TIMER_PREFIX)) {
+      await Notifications.dismissNotificationAsync(request.identifier);
+    }
+  }
+}
 
 /** Logged out: nothing of the old account may show up on this phone */
 export const clearAccount = () =>

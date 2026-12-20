@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useNativeTimerAlert } from '@/hooks/useNativeTimerAlert';
 import { useTimerEngine } from '@/hooks/useTimerEngine';
 
 /**
@@ -28,5 +29,7 @@ export function TimerManager() {
 function TimerEngineRunner() {
   // useTimerEngine contains the setInterval logic for auto-transitioning phases
   useTimerEngine();
+  // The interval stops while the Android app is in the background; the app alerts instead
+  useNativeTimerAlert();
   return null;
 }

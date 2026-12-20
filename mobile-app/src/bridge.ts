@@ -19,6 +19,13 @@ export interface Reminder {
   data: { path: string; donePath?: string; badDayPath?: string };
 }
 
+export interface TimerAlert {
+  /** Milliseconds since 1970 */
+  endsAt: number;
+  title: string;
+  body: string;
+}
+
 export type WebMessage =
   /** The page is ready to receive messages */
   | { type: 'hello' }
@@ -26,6 +33,9 @@ export type WebMessage =
   | { type: 'reminders:replace'; userId: number; reminders: Reminder[] }
   /** Nobody is logged in: forget everything about the last account */
   | { type: 'account:clear' }
+  /** A focus session or break is running until `endsAt`; replaces the previous one */
+  | ({ type: 'timer:set' } & TimerAlert)
+  | { type: 'timer:clear' }
   | { type: 'notifications:request' }
   | { type: 'notifications:settings' }
   | { type: 'notifications:test' };
@@ -49,6 +59,7 @@ export type AppMessage =
 /** Android allows 500 alarms per app; the next sync tops the list up again */
 export const MAX_REMINDERS = 200;
 const MAX_AHEAD_MS = 15 * 86_400_000;
+const MAX_TIMER_MS = 86_400_000;
 
 type Json = Record<string, unknown>;
 
@@ -105,6 +116,7 @@ export function parseWebMessage(data: string, url: string, now = Date.now()): We
   switch (message.type) {
     case 'hello':
     case 'account:clear':
+    case 'timer:clear':
     case 'notifications:request':
     case 'notifications:settings':
     case 'notifications:test':
@@ -121,6 +133,13 @@ export function parseWebMessage(data: string, url: string, now = Date.now()): We
           .sort((a, b) => a.at - b.at)
           .slice(0, MAX_REMINDERS),
       };
+    }
+    case 'timer:set': {
+      const { endsAt } = message;
+      const title = text(message.title, 200);
+      if (typeof endsAt !== 'number' || !Number.isInteger(endsAt) || !title) return null;
+      if (endsAt <= now || endsAt > now + MAX_TIMER_MS) return null;
+      return { type: 'timer:set', endsAt, title, body: text(message.body, 500) ?? '' };
     }
     default:
       return null;
