@@ -100,6 +100,24 @@ describe('parseWebMessage', () => {
     expect(parse({ ...alert, title: undefined })).toBeNull();
   });
 
+  it('cleans up the name of a file to save', () => {
+    const file = {
+      type: 'file:save',
+      name: 'a.json',
+      mimeType: 'application/json',
+      base64: 'e30=',
+    };
+    expect(parse(file)).toEqual(file);
+    expect(parse({ ...file, name: '../../x/evil.json' })).toMatchObject({
+      name: '_.._x_evil.json',
+    });
+    expect(parse({ ...file, name: '..' })).toMatchObject({ name: 'download' });
+    expect(parse({ ...file, mimeType: 'x; y' })).toMatchObject({
+      mimeType: 'application/octet-stream',
+    });
+    expect(parse({ ...file, base64: '<html>' })).toBeNull();
+  });
+
   it('starts a sign-in only with a proper challenge', () => {
     const message = { type: 'auth:google', challenge: 'a-_'.repeat(14) + 'b' };
     expect(parse(message)).toEqual(message);
