@@ -3,7 +3,7 @@ import type { Subject } from '@/types/subject';
 import type { ToDo } from '@/types/todo';
 import type { Habit } from '@/types/habit';
 import type { DailyRating } from '@/types/rating';
-import { TimelineItem } from '@/hooks/useStats';
+import type { FocusDay, TimelineItem } from '@/hooks/useStats';
 import { useDayOf } from '@/hooks/useToday';
 import { useTimerStore } from '@/store/useTimerStore';
 import {
@@ -30,7 +30,10 @@ import { getLocalIsoDate, parseLocalIsoDate } from '@/lib/utils';
 interface MainDashboardContainerProps {
   selectedDate: Date;
   onSelectDate: (date: Date) => void;
-  focusLogs: { date: string; focusTimeSecs: number }[];
+  /** The last 21 days, including those without focus time */
+  focusLogs: FocusDay[];
+  /** Every day with focus time */
+  focusDays: FocusDay[];
   timeline: TimelineItem[];
   subjects: Subject[];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -43,6 +46,7 @@ export default function MainDashboardContainer({
   selectedDate,
   onSelectDate,
   focusLogs,
+  focusDays,
   timeline,
   subjects,
   ratingStats,
@@ -110,8 +114,14 @@ export default function MainDashboardContainer({
     ].sort((a, b) => a.date.localeCompare(b.date));
   }, [focusLogs, activeTimelineItem, dayOf]);
 
+  // For the calendar and days picked from it, which can be older than the last 21
+  const allFocusLogs = useMemo(() => {
+    const recent = new Set(augmentedFocusLogs.map((l) => l.date));
+    return [...focusDays.filter((l) => !recent.has(l.date)), ...augmentedFocusLogs];
+  }, [focusDays, augmentedFocusLogs]);
+
   const focusTrend = useMemo(() => computeFocusTrend(augmentedFocusLogs), [augmentedFocusLogs]);
-  const focusStreak = useMemo(() => computeFocusStreak(subjects, dayOf), [subjects, dayOf]);
+  const focusStreak = useMemo(() => computeFocusStreak(focusDays, dayOf), [focusDays, dayOf]);
 
   // Daily Subject Focus (for Stacked Bar & Radar)
   const dailySubjectMap = useMemo(() => {
@@ -142,11 +152,11 @@ export default function MainDashboardContainer({
   // C2: Daily Hours for selected date
   const dailyHours = useMemo(() => {
     const dStr = getLocalIsoDate(selectedDate);
-    const item = augmentedFocusLogs.find((l) => l.date === dStr);
+    const item = allFocusLogs.find((l) => l.date === dStr);
     let hours = item ? item.focusTimeSecs / 3600 : 0;
     // We already added activeTimelineItem to augmentedFocusLogs, so no need to add it again here!
     return hours;
-  }, [augmentedFocusLogs, selectedDate]);
+  }, [allFocusLogs, selectedDate]);
 
   // C3: Weekly Radar Data
   const weeklyRadarData = useMemo(() => {
@@ -156,7 +166,7 @@ export default function MainDashboardContainer({
     d.setDate(d.getDate() - 6);
     for (let i = 0; i < 7; i++) {
       const dStr = getLocalIsoDate(d);
-      const log = augmentedFocusLogs.find((l) => l.date === dStr);
+      const log = allFocusLogs.find((l) => l.date === dStr);
       data.push({
         day: dayNames[d.getDay()],
         hours: log ? Math.round((log.focusTimeSecs / 3600) * 10) / 10 : 0,
@@ -164,7 +174,7 @@ export default function MainDashboardContainer({
       d.setDate(d.getDate() + 1);
     }
     return data;
-  }, [selectedDate, augmentedFocusLogs]);
+  }, [selectedDate, allFocusLogs]);
 
   // C5: Focus Stacked Bar Data
   const stackedBarData = useMemo(() => {
@@ -182,13 +192,16 @@ export default function MainDashboardContainer({
 
   // C6: Subject Donut Chart Data
   const selectedDateSubjectData = useMemo(() => {
-    const dStr = getLocalIsoDate(selectedDate);
-    const sMap = dailySubjectMap.get(dStr) || {};
-    return Object.entries(sMap).map(([name, value]) => {
-      const subj = subjects.find((s) => s.name === name);
-      return { name, value: value * 3600, color: subj?.color || '#E8521A' };
+    // The timeline is the selected day's, however old; the subjects' own logs go back 21 days
+    const secs = new Map<string, number>();
+    augmentedTimeline.forEach((t) => {
+      if (t.type === 'subject' && t.endedAt) secs.set(t.name, (secs.get(t.name) || 0) + t.duration);
     });
-  }, [selectedDate, dailySubjectMap, subjects]);
+    return [...secs].map(([name, value]) => {
+      const subj = subjects.find((s) => s.name === name);
+      return { name, value, color: subj?.color || '#E8521A' };
+    });
+  }, [augmentedTimeline, subjects]);
 
   const { studySecs, breakSecs, otherSecs } = useMemo(() => {
     let study = 0;
@@ -279,7 +292,7 @@ export default function MainDashboardContainer({
           <MonthlyCalendarNav
             selectedDate={selectedDate}
             onSelectDate={onSelectDate}
-            focusLogs={augmentedFocusLogs}
+            focusLogs={allFocusLogs}
           />
         </div>
         <div className="lg:col-span-7">

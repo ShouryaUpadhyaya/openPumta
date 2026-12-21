@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { prisma } from '../../prisma/prismaClient.js';
-import { getDashboardStats } from '../controllers/stats.controller.js';
+import { getDashboardStats, getFocusDays } from '../controllers/stats.controller.js';
 import { addDays, dayWindow, zonedTime } from '../notifications/time.js';
 import { call, createUser, removeUser } from './helpers.js';
 
@@ -61,6 +61,22 @@ describe("dashboard stats follow the user's day", () => {
     const data = await stats();
     expect(data.summary.todayHabitRate).toBe(100);
     expect(data.habitCompletionRateByDate.at(-1)).toMatchObject({ date: today, rate: 100 });
+  });
+});
+
+describe('focus days', () => {
+  it('returns every day with focus time, however long ago', async () => {
+    await focus(at('09:00', '2025-06-01'), 20);
+    await focus(at('10:00'), 10);
+    await focus(at('01:00'), 30); // before 05:00, so it belongs to the 10th
+    await prisma.subjectLog.create({ data: { subjectId, startedAt: at('09:55') } }); // running
+
+    const { body } = await call(getFocusDays, userId);
+    expect(body.data).toEqual([
+      { date: '2025-06-01', focusTimeSecs: 20 * 60 },
+      { date: '2026-03-10', focusTimeSecs: 30 * 60 },
+      { date: today, focusTimeSecs: 10 * 60 },
+    ]);
   });
 });
 

@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import {
   useDashboardStats,
   useDailyTimeline,
+  useFocusDays,
   useSubjectsWithLogs,
   useDailyRatings21,
   useHabitsWithLogs21,
@@ -31,6 +32,8 @@ export default function StatsPage() {
   const { data: ratingStats, isLoading: isLoading4 } = useDailyRatings21();
   const { data: todos = [], isLoading: isLoading5 } = useTodosAll();
   const { data: habitsData = [], isLoading: isLoading6 } = useHabitsWithLogs21();
+
+  const { data: focusDays = [] } = useFocusDays();
 
   const isLoading =
     isLoading1 || isLoading2 || isLoading3 || isLoading4 || isLoading5 || isLoading6;
@@ -74,6 +77,7 @@ export default function StatsPage() {
         selectedDate={selectedDate}
         onSelectDate={setSelectedDate}
         focusLogs={focusLogs}
+        focusDays={focusDays}
         timeline={timeline}
         subjects={subjects}
         ratingStats={ratingStats}

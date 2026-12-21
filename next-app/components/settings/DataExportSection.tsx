@@ -47,13 +47,15 @@ export function DataExportSection() {
       const fromStr = from.toISOString();
       const toStr = to.toISOString();
 
-      const [dashboardRes, subjectsRes, ratingRes, todosRes, habitsRes] = await Promise.all([
-        api.get('/stats/dashboard'),
-        api.get(`/subject/stats?from=${fromStr}&to=${toStr}`),
-        api.get('/daily-rating/stats'),
-        api.get('/todo'),
-        api.get(`/habits/logs`, { params: { from: fromStr } }),
-      ]);
+      const [dashboardRes, subjectsRes, ratingRes, todosRes, habitsRes, focusDaysRes] =
+        await Promise.all([
+          api.get('/stats/dashboard'),
+          api.get(`/subject/stats?from=${fromStr}&to=${toStr}`),
+          api.get('/daily-rating/stats'),
+          api.get('/todo'),
+          api.get(`/habits/logs`, { params: { from: fromStr } }),
+          api.get('/stats/focus-days'),
+        ]);
 
       const statsData = dashboardRes.data.data;
       const subjects = subjectsRes.data.data;
@@ -62,7 +64,14 @@ export function DataExportSection() {
       const habitsData = habitsRes.data.data;
 
       // Compute all complex metrics on the client
-      const bundle = computeAllMetricsBundle(statsData, subjects, habitsData, todos, ratingStats);
+      const bundle = computeAllMetricsBundle(
+        statsData,
+        subjects,
+        habitsData,
+        todos,
+        ratingStats,
+        focusDaysRes.data.data,
+      );
 
       // Create downloadable JSON blob
       const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });

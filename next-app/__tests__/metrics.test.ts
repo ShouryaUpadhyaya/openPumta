@@ -49,9 +49,9 @@ describe('stats by day', () => {
       session('2026-06-09T10:00:00+05:30', 30),
       session('2026-06-08T10:00:00+05:30', 30),
     ];
-    expect(computeFocusStreak([{ subjectLogs: logs }])).toBe(2);
+    expect(computeFocusStreak([{ date: '2026-06-08' }, { date: '2026-06-09' }])).toBe(2);
     expect(computeHabitStreaks([{ name: 'Read', log: logs }])[0].streak).toBe(2);
-    expect(computeFocusStreak([{ subjectLogs: logs.slice(1) }])).toBe(0);
+    expect(computeFocusStreak([{ date: '2026-06-08' }])).toBe(0);
   });
 
   it('counts a session after midnight towards the day that has not ended yet', () => {
@@ -64,7 +64,7 @@ describe('stats by day', () => {
 
     const subject = { name: 'Maths', goalWorkSecs: 3600, subjectLogs: logs };
     expect(computeGoalProgress([subject], dayOf)[0].actual).toBe(1800);
-    expect(computeFocusStreak([subject], dayOf)).toBe(2);
+    expect(computeFocusStreak([{ date: '2026-06-09' }, { date: '2026-06-10' }], dayOf)).toBe(2);
     expect(computeHabitStreaks([{ name: 'Read', log: logs }], dayOf)[0].streak).toBe(2);
   });
 });
