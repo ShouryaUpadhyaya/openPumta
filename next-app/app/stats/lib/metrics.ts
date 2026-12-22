@@ -333,16 +333,8 @@ export function computeDayOfWeekPattern(subjects: any[]) {
 }
 
 /** Consecutive calendar days with at least 1 completed focus session */
-export function computeFocusStreak(subjects: any[], dayOf: DayOf = getLocalIsoDate) {
-  const allDays = new Set<string>();
-  (subjects || []).forEach((s: any) => {
-    (s.subjectLogs || [])
-      .filter((l: any) => l.endedAt)
-      .forEach((l: any) => {
-        allDays.add(dayOf(new Date(l.startedAt)));
-      });
-  });
-  return countStreak(allDays, dayOf(new Date()));
+export function computeFocusStreak(focusDays: { date: string }[], dayOf: DayOf = getLocalIsoDate) {
+  return countStreak(new Set(focusDays.map((d) => d.date)), dayOf(new Date()));
 }
 
 /** Average gap between consecutive sessions on the same day */
@@ -587,6 +579,7 @@ export function computeAllMetricsBundle(
   habitsData: any[],
   todos: any[],
   ratingStats: any,
+  focusDays: { date: string }[],
 ) {
   const focusTrend = computeFocusTrend(statsData?.focusTimeArray || []);
   const habitStreaks = computeHabitStreaks(habitsData || []);
@@ -633,7 +626,7 @@ export function computeAllMetricsBundle(
       sessionStats: computeSessionStats(subjects),
       peakHours: computePeakHours(subjects),
       dayOfWeekPattern: computeDayOfWeekPattern(subjects),
-      focusStreak: computeFocusStreak(subjects),
+      focusStreak: computeFocusStreak(focusDays),
       implicitBreaks: computeImplicitBreaks(subjects),
       contextSwitching: computeContextSwitching(subjects),
       taskStatusDistribution: computeTaskStatusDistribution(todos),

@@ -22,7 +22,14 @@ const invalidate = async (client: QueryClient, keys: string[]) => {
   await Promise.all(keys.map((key) => client.invalidateQueries({ queryKey: [key] })));
 };
 
-const DAY_KEYS = ['habits', 'habitDashboard', 'habitsWithLogs', 'timeline', 'dashboardStats'];
+const DAY_KEYS = [
+  'habits',
+  'habitDashboard',
+  'habitsWithLogs',
+  'timeline',
+  'dashboardStats',
+  'focusDays',
+];
 const SUBJECT_KEYS = ['subjects', 'subjectLogs', 'subjectsWithLogs21', ...DAY_KEYS];
 
 /** After a subject or one of its sessions changed. Only what is on screen loads again now. */

@@ -49,6 +49,23 @@ export const useDashboardStats = () => {
   });
 };
 
+export interface FocusDay {
+  date: string;
+  focusTimeSecs: number;
+}
+
+/** Every day with focus time; the dashboard stats only go back 21 days */
+export const useFocusDays = () => {
+  const from = useDayStart();
+  return useQuery<FocusDay[]>({
+    queryKey: ['focusDays', from.toISOString()],
+    queryFn: async () => {
+      const { data } = await api.get('/stats/focus-days');
+      return data.data;
+    },
+  });
+};
+
 // ─── Extended Stats Hooks for Overview Page ──────────────────────────────────
 
 export const useSubjectsWithLogs = () => {

@@ -248,4 +248,32 @@ const getDashboardStats = asyncHandler(async (req: Request, res: Response) => {
   return res.status(200).json(new ApiResponse(200, stats, 'Dashboard stats fetched successfully'));
 });
 
-export { getDailyTimeline, getDashboardStats };
+/** Focus time of every day with a finished session, oldest first: for the calendar and streak */
+const getFocusDays = asyncHandler(async (req: Request, res: Response) => {
+  const userId = req.user?.id;
+  if (!userId) throw new ApiError(401, 'Unauthorized');
+  const userIdNum = Number(userId);
+
+  const { timezone, startOfDay } = await getDaySettings(userIdNum);
+  const version = await getVersion(statsVersionKey(userIdNum));
+  const key = `stats:focus-days:${userIdNum}:v${version}:${timezone}:${startOfDay}`;
+  const days = await cached(key, 600, async () => {
+    const logs = await prisma.subjectLog.findMany({
+      where: { subject: { userId: userIdNum }, deleted: false, endedAt: { not: null } },
+      select: { startedAt: true, endedAt: true },
+    });
+    const secs = new Map<string, number>();
+    for (const { startedAt, endedAt } of logs) {
+      const date = logicalDate(startedAt, timezone, startOfDay);
+      const length = Math.floor((endedAt!.getTime() - startedAt.getTime()) / 1000);
+      secs.set(date, (secs.get(date) ?? 0) + length);
+    }
+    return [...secs]
+      .map(([date, focusTimeSecs]) => ({ date, focusTimeSecs }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+  });
+
+  return res.status(200).json(new ApiResponse(200, days, 'Focus days fetched successfully'));
+});
+
+export { getDailyTimeline, getDashboardStats, getFocusDays };
