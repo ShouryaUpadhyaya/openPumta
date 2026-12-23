@@ -37,7 +37,7 @@ export default function FocusHabitsCorrelation({ data }: FocusHabitsCorrelationP
   return (
     <div className="bg-card border border-border rounded-xl p-4 flex flex-col w-full h-[400px]">
       <h3 className="text-lg font-bold text-foreground mb-1">Focus vs. Habits</h3>
-      <p className="text-xs text-muted-foreground mb-4">Correlation over the last 30 days</p>
+      <p className="text-xs text-muted-foreground mb-4">Correlation over the last 21 days</p>
 
       <div className="flex-1 w-full min-h-0">
         <ResponsiveContainer width="100%" height="100%">

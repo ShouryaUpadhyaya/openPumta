@@ -27,6 +27,9 @@ import CheckboxAnalyticsPanel from './deep-dive/CheckboxAnalyticsPanel';
 import CorrelationInsights from './deep-dive/CorrelationInsights';
 import { getLocalIsoDate, parseLocalIsoDate } from '@/lib/utils';
 
+/** As far back as the habit completions passed in go */
+const CORRELATION_DAYS = 21;
+
 interface DeepDiveContainerProps {
   focusLogs: { date: string; focusTimeSecs: number }[];
   timeline: TimelineItem[];
@@ -61,14 +64,14 @@ export default function DeepDiveContainer({
   const correlationData = useMemo(() => {
     const data = [];
     const d = parseLocalIsoDate(dayOf(new Date()));
-    d.setDate(d.getDate() - 30); // Last 30 days
+    d.setDate(d.getDate() - (CORRELATION_DAYS - 1)); // up to and including today
 
     // Get habit completion mapping
     const habitMap = new Map<string, { total: number; done: number }>();
     habitsData.forEach((h) => {
       const logs = new Set((h.log || []).filter((l) => !l.deleted).map((l) => dayOf(l.startedAt)));
       // We assume every habit is due every day for simple correlation
-      for (let i = 0; i < 30; i++) {
+      for (let i = 0; i < CORRELATION_DAYS; i++) {
         const testDate = new Date(d);
         testDate.setDate(testDate.getDate() + i);
         const testD = getLocalIsoDate(testDate);
@@ -79,7 +82,7 @@ export default function DeepDiveContainer({
       }
     });
 
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < CORRELATION_DAYS; i++) {
       const dStr = getLocalIsoDate(d);
       const log = focusLogs.find((l) => l.date === dStr);
       const focusHours = log ? log.focusTimeSecs / 3600 : 0;
