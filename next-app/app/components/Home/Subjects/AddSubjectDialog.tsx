@@ -109,7 +109,6 @@ export function AddSubjectDialog({ habits, empty }: AddSubjectDialogProps) {
             toast.success('Subject added');
           }
         },
-        onError: () => toast.error('Failed to add subject'),
       },
     );
   };
@@ -253,7 +252,6 @@ export function AddSubjectDialog({ habits, empty }: AddSubjectDialogProps) {
                                 toast.success(`"${data.name}" restored!`);
                                 setIsOpen(false);
                               },
-                              onError: () => toast.error('Failed to restore subject'),
                             });
                           }}
                           className="h-7 px-2.5 text-xs gap-1 border-primary/30 text-primary hover:bg-primary/10 hover:text-primary"

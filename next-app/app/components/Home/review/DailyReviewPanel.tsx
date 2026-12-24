@@ -118,7 +118,6 @@ export default function DailyReviewPanel({
           toast.success('Saved as your daily review template!');
           setIsTemplateEdited(false);
         },
-        onError: () => toast.error('Failed to save template'),
       },
     );
   };

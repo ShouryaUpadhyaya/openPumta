@@ -84,7 +84,6 @@ export function EditHabitDialog({
           onOpenChange(false);
           toast.success('Habit updated');
         },
-        onError: () => toast.error('Failed to update habit'),
       },
     );
   };

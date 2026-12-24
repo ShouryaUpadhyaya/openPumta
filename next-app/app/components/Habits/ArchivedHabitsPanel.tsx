@@ -108,8 +108,6 @@ export function ArchivedHabitsPanel({ activeHabitsCount }: ArchivedHabitsPanelPr
                       restoreHabit.mutate(habit.id, {
                         onSuccess: (data: any) =>
                           toast.success(`"${data.name}" restored with all past history!`),
-                        onError: (err: any) =>
-                          toast.error(err?.response?.data?.message || 'Could not restore habit'),
                       })
                     }
                     className="h-7 px-2.5 text-xs gap-1.5 shrink-0 border-primary/30 text-primary hover:bg-primary/10 hover:text-primary disabled:opacity-40"

@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Database, Download, BarChart3 } from 'lucide-react';
 import { useAuthStore } from '@/store/useAuthStore';
 import { toast } from 'sonner';
+import { isAxiosError } from 'axios';
 import api from '@/lib/api';
 import { computeAllMetricsBundle } from '@/app/stats/lib/metrics';
 
@@ -31,7 +32,7 @@ export function DataExportSection() {
 
       toast.success(`Data exported as ${format.toUpperCase()} successfully`);
     } catch {
-      toast.error('Failed to export data');
+      // The API client has shown the error
     }
   };
 
@@ -87,7 +88,8 @@ export function DataExportSection() {
       toast.success('Stats computed and exported successfully!');
     } catch (err) {
       console.error(err);
-      toast.error('Failed to compute and export stats');
+      // The API client already shows failed requests
+      if (!isAxiosError(err)) toast.error('Failed to compute and export stats');
     } finally {
       setIsExportingStats(false);
     }

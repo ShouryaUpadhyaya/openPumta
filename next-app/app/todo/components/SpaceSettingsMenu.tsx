@@ -100,7 +100,6 @@ export function SpaceSettingsMenu({ space }: SpaceSettingsMenuProps) {
           toast.success('Workspace updated');
           setIsEditDialogOpen(false);
         },
-        onError: () => toast.error('Failed to update workspace'),
       },
     );
   };
@@ -120,7 +119,6 @@ export function SpaceSettingsMenu({ space }: SpaceSettingsMenuProps) {
             setActiveSpace(null);
           }
         },
-        onError: () => toast.error('Failed to archive workspace'),
       },
     );
   };
@@ -133,7 +131,6 @@ export function SpaceSettingsMenu({ space }: SpaceSettingsMenuProps) {
           toast.success(`"${space.name}" restored`);
           setActiveSpace(space.id);
         },
-        onError: () => toast.error('Failed to restore workspace'),
       },
     );
   };
@@ -147,7 +144,6 @@ export function SpaceSettingsMenu({ space }: SpaceSettingsMenuProps) {
         }
         setIsDeleteDialogOpen(false);
       },
-      onError: () => toast.error('Failed to delete workspace'),
     });
   };
 
