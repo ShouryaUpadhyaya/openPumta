@@ -143,7 +143,6 @@ export function SpaceNav({ spaces, archivedSpaces, onOpenCreateModal }: SpaceNav
             toast.success(`Moved to "${targetSpace?.name ?? 'space'}"`);
             setActiveSpace(targetSpaceId);
           },
-          onError: () => toast.error('Failed to move text box'),
         },
       );
     } catch {
@@ -170,9 +169,7 @@ export function SpaceNav({ spaces, archivedSpaces, onOpenCreateModal }: SpaceNav
     const reordered = arrayMove(spaces, oldIndex, newIndex);
     const updates = reordered.map((s, i) => ({ id: s.id, order: i }));
 
-    reorderSpaces.mutate(updates, {
-      onError: () => toast.error('Failed to save order'),
-    });
+    reorderSpaces.mutate(updates);
   };
 
   const activeDragSpace = activeDragId ? spaces.find((s) => s.id === activeDragId) : null;

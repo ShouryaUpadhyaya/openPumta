@@ -31,7 +31,7 @@ export function AvatarSelectionDialog({ children }: { children: React.ReactNode 
       toast.success('Avatar updated!');
       setOpen(false);
     } catch {
-      toast.error('Failed to update avatar');
+      // The API client has shown the error; the dialog stays open to try again
     } finally {
       setIsUpdating(false);
     }

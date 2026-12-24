@@ -14,7 +14,11 @@ api.interceptors.response.use(
   (error) => {
     const message =
       error.response?.data?.message || error.message || 'An unexpected error occurred';
-    if (error.response?.status !== 401) toast.error(message);
+    // Same id, same toast: a page whose requests all fail, or are retried, shows it once
+    if (error.response?.status !== 401) toast.error(message, { id: message });
+    // Being signed out is normal when loading a page, but not when trying to save something
+    else if (error.config?.method !== 'get')
+      toast.error('You are signed out. Sign in again to save your changes.', { id: 'signed-out' });
     return Promise.reject(error);
   },
 );

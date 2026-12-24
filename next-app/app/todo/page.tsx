@@ -57,7 +57,6 @@ function WorkspaceInner() {
           setIsCreateModalOpen(false);
           toast.success(`"${name}" created`);
         },
-        onError: () => toast.error('Failed to create workspace'),
       },
     );
   };

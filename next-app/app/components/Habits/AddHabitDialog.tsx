@@ -96,7 +96,6 @@ export function AddHabitDialog({
             toast.success('Habit added');
           }
         },
-        onError: () => toast.error('Failed to add habit'),
       },
     );
   };

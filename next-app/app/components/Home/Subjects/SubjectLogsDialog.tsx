@@ -77,7 +77,7 @@ export default function SubjectLogsDialog({ isOpen, onClose, subject }: SubjectL
       toast.success('Log updated successfully');
       setEditingLogId(null);
     } catch {
-      toast.error('Failed to update log');
+      // The API client has shown the error; the form stays open to try again
     }
   };
 
@@ -87,7 +87,7 @@ export default function SubjectLogsDialog({ isOpen, onClose, subject }: SubjectL
         await deleteLog.mutateAsync({ subjectId: subject.id, logId });
         toast.success('Log deleted successfully');
       } catch {
-        toast.error('Failed to delete log');
+        // The API client has shown the error
       }
     }
   };

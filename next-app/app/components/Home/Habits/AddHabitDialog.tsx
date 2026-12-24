@@ -89,12 +89,6 @@ export function AddHabitDialog({ subjects, habitsCount }: AddHabitDialogProps) {
           setIsOpen(false);
           toast.success('Habit added');
         },
-        onError: (err: unknown) => {
-          toast.error(
-            (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-              'Failed to add habit',
-          );
-        },
       },
     );
   };
