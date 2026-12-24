@@ -103,7 +103,8 @@ export function useTimerEngine({ displayOnly = false }: { displayOnly?: boolean 
 
           if ('Notification' in window && Notification.permission === 'granted') {
             try {
-              new Notification(title, { body });
+              // Every open tab gets here; the same tag makes the browser show it once
+              new Notification(title, { body, tag: `timer-${phaseStartedAt}` });
             } catch (error) {
               console.error('Failed to trigger browser notification:', error);
             }
