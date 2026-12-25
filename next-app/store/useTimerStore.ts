@@ -217,7 +217,9 @@ const finishWork = async (endedAt: number) => {
   // Reset while waiting for the server
   if (useTimerStore.getState().phaseStartedAt !== state.phaseStartedAt) return;
 
-  if (state.mode === 'stopwatch') {
+  // Only a full-length session is a pomodoro and earns a break; the time worked is saved either way
+  const stoppedEarly = endedAt < (state.phaseStartedAt ?? 0) + state.durationMs;
+  if (state.mode === 'stopwatch' || stoppedEarly) {
     useTimerStore.setState(STOPPED);
     return;
   }

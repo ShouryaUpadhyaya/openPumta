@@ -44,6 +44,28 @@ describe('timer store', () => {
     expect(store.getState()).toMatchObject({ phase: 'shortBreak', completedPomodoros: 1 });
   });
 
+  it('saves a session that is stopped early without counting it as a pomodoro', async () => {
+    const { store, patches } = await load();
+    store.setState({ ...working(5_000), completedPomodoros: 4 });
+
+    await store.getState().endWork(true);
+
+    expect(patches().map((c) => c[0])).toEqual(['/subject/7/endTimer']);
+    expect(store.getState()).toMatchObject({
+      phase: 'idle',
+      running: false,
+      completedPomodoros: 4,
+      activeSubjectId: 7,
+    });
+  });
+
+  it('counts a session stopped by hand after its full length', async () => {
+    const { store } = await load();
+    store.setState(working(27 * MIN));
+    await store.getState().endWork(true);
+    expect(store.getState()).toMatchObject({ phase: 'shortBreak', completedPomodoros: 1 });
+  });
+
   it('starts the next session once when a break is over', async () => {
     const { store, patches } = await load();
     store.setState({
