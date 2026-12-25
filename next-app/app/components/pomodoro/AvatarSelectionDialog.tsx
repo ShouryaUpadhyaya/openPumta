@@ -42,7 +42,7 @@ export function AvatarSelectionDialog({ children }: { children: React.ReactNode 
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className="max-w-3xl max-h-[85vh] flex flex-col overflow-hidden bg-zinc-950 text-white border-zinc-800">
         <DialogHeader>
-          <DialogTitle className="text-center text-xl">Purchase Studicon</DialogTitle>
+          <DialogTitle className="text-center text-xl">Choose Your Avatar</DialogTitle>
           <DialogDescription className="text-center text-zinc-400">
             Select your focus companion.
           </DialogDescription>
@@ -92,10 +92,9 @@ export function AvatarSelectionDialog({ children }: { children: React.ReactNode 
                           className="object-contain"
                         />
                       </div>
-                      <div className="text-orange-500 text-xs sm:text-sm mt-2 font-mono">
-                        souryaUp
+                      <div className="text-orange-500/70 text-xs mt-2 font-mono">
+                        {milestone.label}
                       </div>
-                      <div className="text-orange-500/70 text-xs font-mono">{milestone.label}</div>
                     </div>
                   ))}
                 </div>
