@@ -4,12 +4,14 @@ import asyncHandler from '../utils/asyncHandler.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { invalidate, userCacheKey } from '../utils/cache.js';
+import { todayFor as logicalToday } from '../notifications/habits.js';
 import { getDaySettings, toDbDate } from '../utils/userDay.js';
-import { addDays, localDate } from '../notifications/time.js';
+import { addDays } from '../notifications/time.js';
 
-// Reviews are filed under the user's calendar date, so "today" depends on their timezone
+// Like habits and stats, reviews go by the user's day: before their start of day it is still
+// yesterday
 const todayFor = async (userId: number): Promise<string> =>
-  localDate(new Date(), (await getDaySettings(userId)).timezone);
+  logicalToday(await getDaySettings(userId));
 
 // "YYYY-MM-DD" parses as UTC midnight; truncate in UTC too so the @db.Date column gets that
 // calendar day whatever timezone the server runs in.

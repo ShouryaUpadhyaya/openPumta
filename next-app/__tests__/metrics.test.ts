@@ -43,6 +43,13 @@ describe('stats by day', () => {
     expect(streak('2026-06-08')).toBe(0);
   });
 
+  it('keeps a review streak after midnight until the start of the day', () => {
+    setZone('Asia/Kolkata', '2026-06-11T02:00:00+05:30');
+    const history = [{ date: '2026-06-09T00:00:00.000Z', rating: 4 }];
+    const dayOf = (at: Date) => getLogicalIsoDate('05:00', at);
+    expect(computeReviewStreaks(history, dayOf).currentStreak).toBe(1);
+  });
+
   it("does not drop a streak to 0 before today's session is done", () => {
     setZone('Asia/Kolkata', '2026-06-10T08:00:00+05:30');
     const logs = [

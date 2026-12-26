@@ -6,10 +6,12 @@ import { useAuthStore } from '@/store/useAuthStore';
 import { toast } from 'sonner';
 import { isAxiosError } from 'axios';
 import api from '@/lib/api';
+import { useDayOf } from '@/hooks/useToday';
 import { computeAllMetricsBundle } from '@/app/stats/lib/metrics';
 
 export function DataExportSection() {
   const { user } = useAuthStore();
+  const dayOf = useDayOf();
   const [isExportingStats, setIsExportingStats] = useState(false);
 
   const handleExport = async (format: 'json' | 'txt') => {
@@ -72,6 +74,7 @@ export function DataExportSection() {
         todos,
         ratingStats,
         focusDaysRes.data.data,
+        dayOf,
       );
 
       // Create downloadable JSON blob

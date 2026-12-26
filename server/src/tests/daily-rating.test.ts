@@ -18,7 +18,7 @@ const rate = (date: string, rating: number) =>
 const stats = async () => (await call(getDailyRatingStats, userId)).body.data;
 
 beforeEach(async () => {
-  userId = (await createUser({ timezone: 'Asia/Kolkata' })).id;
+  userId = (await createUser({ timezone: 'Asia/Kolkata', startOfDay: '00:00' })).id;
 });
 
 afterEach(async () => {
@@ -59,6 +59,21 @@ describe('daily rating stats', () => {
     vi.useFakeTimers({ now: new Date('2026-03-10T21:00:00Z'), toFake: ['Date'] });
     const { body } = await call(createOrUpdateDailyRating, userId, { body: { rating: 4 } });
     expect(body.data.date.toISOString().slice(0, 10)).toBe('2026-03-11');
+  });
+});
+
+describe('before the start of the day', () => {
+  it('still counts as the previous day', async () => {
+    await prisma.user.update({ where: { id: userId }, data: { startOfDay: '05:00' } });
+    await rate('2026-03-10', 2);
+    // 02:30 on the 11th in India
+    vi.useFakeTimers({ now: new Date('2026-03-10T21:00:00Z'), toFake: ['Date'] });
+    expect((await stats()).today).toBe(2);
+    const { body } = await call(createOrUpdateDailyRating, userId, { body: { rating: 4 } });
+    expect(body.data.date.toISOString().slice(0, 10)).toBe('2026-03-10');
+
+    vi.setSystemTime(new Date('2026-03-10T23:31:00Z')); // 05:01
+    expect(await stats()).toMatchObject({ today: null, yesterday: 4 });
   });
 });
 

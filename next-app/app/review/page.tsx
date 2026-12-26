@@ -4,7 +4,7 @@ import React from 'react';
 import { BarChart3, CalendarCheck, History } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useDailyRatingStats } from '@/hooks/useRatings';
-import { useSelectedDate, useToday } from '@/hooks/useToday';
+import { useDayStart, useSelectedDate } from '@/hooks/useToday';
 import { getLocalIsoDate } from '@/lib/utils';
 import DailyReviewPanel from '../components/Home/review/DailyReviewPanel';
 import {
@@ -15,11 +15,12 @@ import { CollapsibleSection } from './components/CollapsibleSection';
 import { ReviewStats } from './components/ReviewStats';
 
 export default function ReviewPage() {
-  const [selectedDate, setSelectedDate] = useSelectedDate(useToday());
+  const today = useDayStart();
+  const [selectedDate, setSelectedDate] = useSelectedDate(today);
   const { data: stats } = useDailyRatingStats();
 
   const selectedDateStr = getLocalIsoDate(selectedDate);
-  const isToday = selectedDateStr === getLocalIsoDate(new Date());
+  const isToday = selectedDateStr === getLocalIsoDate(today);
   const reviewCount = stats?.history.filter(hasReviewContent).length ?? 0;
 
   const openDate = (date: Date) => {
@@ -39,7 +40,7 @@ export default function ReviewPage() {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => setSelectedDate(new Date())}
+                onClick={() => setSelectedDate(today)}
                 className="gap-1.5 rounded-full text-muted-foreground"
               >
                 <CalendarCheck className="h-4 w-4" />

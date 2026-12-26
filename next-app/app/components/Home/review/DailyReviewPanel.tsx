@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { ChevronLeft, ChevronRight, Star, Save, Trash2, GripVertical, Plus } from 'lucide-react';
+import { useDayStart } from '@/hooks/useToday';
 import { getLocalIsoDate } from '@/lib/utils';
 import { parseReviewContent, type CustomQuestion, type ReviewContent } from '@/lib/reviewContent';
 import { useDailyRatingByDate, useSaveReview, useUpdateReviewTemplate } from '@/hooks/useRatings';
@@ -62,7 +63,7 @@ export default function DailyReviewPanel({
   TitleComponent = 'h1',
 }: DailyReviewPanelProps) {
   const selectedDateStr = getLocalIsoDate(date);
-  const isToday = selectedDateStr === getLocalIsoDate(new Date());
+  const isToday = selectedDateStr === getLocalIsoDate(useDayStart());
 
   const { data, isFetching, isError, refetch } = useDailyRatingByDate(selectedDateStr);
   const saveReview = useSaveReview();

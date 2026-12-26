@@ -2,6 +2,7 @@
 
 import React, { useMemo } from 'react';
 import { DailyRatingStatsResponse } from '@/hooks/useRatings';
+import { useDayOf } from '@/hooks/useToday';
 import { computeReviewStreaks } from '@/app/stats/lib/metrics';
 import RatingHeatmap from '@/app/components/stats/deep-dive/RatingHeatmap';
 
@@ -22,7 +23,8 @@ const days = (n: number) => (n === 1 ? 'day' : 'days');
 
 export function ReviewStats({ stats }: { stats: DailyRatingStatsResponse | undefined }) {
   const history = useMemo(() => stats?.history ?? [], [stats?.history]);
-  const streaks = useMemo(() => computeReviewStreaks(history), [history]);
+  const dayOf = useDayOf();
+  const streaks = useMemo(() => computeReviewStreaks(history, dayOf), [history, dayOf]);
   const rated = history.filter((e) => e.rating > 0);
   const ninetyDayAverage = rated.length
     ? rated.reduce((sum, e) => sum + e.rating, 0) / rated.length

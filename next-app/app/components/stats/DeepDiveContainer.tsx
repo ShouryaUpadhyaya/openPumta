@@ -118,7 +118,10 @@ export default function DeepDiveContainer({
     () => computeCorrelationInsights(reviewHistory),
     [reviewHistory],
   );
-  const reviewStreaks = useMemo(() => computeReviewStreaks(reviewHistory), [reviewHistory]);
+  const reviewStreaks = useMemo(
+    () => computeReviewStreaks(reviewHistory, dayOf),
+    [reviewHistory, dayOf],
+  );
 
   return (
     <div className="flex flex-col gap-8">

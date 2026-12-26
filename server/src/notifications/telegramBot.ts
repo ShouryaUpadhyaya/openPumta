@@ -22,7 +22,6 @@ import {
   type TelegramMessage,
   type TelegramUpdate,
 } from './telegramApi.js';
-import { localDate } from './time.js';
 
 /**
  * The reminder bot. Users link a chat from Settings (t.me/<bot>?start=<code>), then get
@@ -301,8 +300,7 @@ async function markByName(chat: Chat, user: LinkedUser, phrase: string, undo: bo
 }
 
 async function sendReviewStatus(chat: Chat, user: LinkedUser) {
-  // The review page files reviews under the calendar date, not the logical day
-  const date = localDate(new Date(), user.timezone);
+  const date = todayFor(user);
   const review = await prisma.dailyRating.findUnique({
     where: { userId_date: { userId: user.id, date: new Date(`${date}T00:00:00Z`) } },
     select: { rating: true },

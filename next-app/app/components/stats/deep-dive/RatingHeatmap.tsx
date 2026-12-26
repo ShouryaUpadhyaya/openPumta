@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { useDayStart } from '@/hooks/useToday';
 import { getLocalIsoDate } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { DailyRatingStatsResponse } from '@/hooks/useRatings';
@@ -21,11 +22,12 @@ export default function RatingHeatmap({
     return map;
   }, [history]);
 
+  const today = useDayStart();
   const weeks = useMemo(() => {
     const weeksArr = [];
-    const endDate = new Date();
+    const endDate = today;
     // Start 90 days ago
-    const startDate = new Date();
+    const startDate = new Date(today);
     startDate.setDate(endDate.getDate() - 89);
 
     // Adjust startDate to the previous Sunday
@@ -49,7 +51,7 @@ export default function RatingHeatmap({
       weeksArr.push(week);
     }
     return weeksArr;
-  }, [dataMap]);
+  }, [dataMap, today]);
 
   const getColor = (rating: number) => {
     if (rating === -1) return 'bg-transparent'; // future

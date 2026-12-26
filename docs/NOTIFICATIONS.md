@@ -106,9 +106,9 @@ tick still sends it (late) but setting an 08:00 reminder at 15:00 doesn't fire i
 from a second API instance, so a reminder can't go out twice. The trade-off: if every
 channel fails, that day's reminder is not retried.
 
-**Which day.** Habits use the user's logical day (`startOfDay`, e.g. 05:00), like the habit
-tracker. The review uses the calendar date, like the review page. A habit reminder set before
-`startOfDay` (e.g. 01:00 with a 05:00 start) belongs to the end of the previous logical day.
+**Which day.** Habits and reviews use the user's logical day (`startOfDay`, e.g. 05:00), like the
+rest of the app. A reminder set before `startOfDay` (e.g. 01:00 with a 05:00 start) belongs to
+the end of the previous logical day.
 
 **Self-cleaning.** Telegram 403 (bot blocked) unlinks the chat; Expo `DeviceNotRegistered`
 clears the push token. Delivery rows older than 14 days and expired link codes are pruned
