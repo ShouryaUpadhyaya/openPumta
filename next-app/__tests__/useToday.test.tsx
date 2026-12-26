@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useDayStart, useSelectedDate, useToday } from '@/hooks/useToday';
+import { useDayStart, useSelectedDate } from '@/hooks/useToday';
 import { useAuthStore } from '@/store/useAuthStore';
 import { getLocalIsoDate } from '@/lib/utils';
 
@@ -22,14 +22,14 @@ describe('a page left open overnight', () => {
   });
 
   it('moves on to the new day when it was showing today', () => {
-    const { result } = renderHook(() => useSelectedDate(useToday()));
+    const { result } = renderHook(() => useSelectedDate(useDayStart()));
     expect(getLocalIsoDate(result.current[0])).toBe('2026-06-10');
     jumpTo(at(11, 0, 1));
     expect(getLocalIsoDate(result.current[0])).toBe('2026-06-11');
   });
 
   it('stays on a past day the user opened, and can go back to today', () => {
-    const { result } = renderHook(() => useSelectedDate(useToday()));
+    const { result } = renderHook(() => useSelectedDate(useDayStart()));
     act(() => result.current[1](at(8, 12)));
     jumpTo(at(11, 0, 1));
     expect(getLocalIsoDate(result.current[0])).toBe('2026-06-08');
@@ -40,7 +40,7 @@ describe('a page left open overnight', () => {
   });
 
   it('does not switch days while the user is typing, but does when they come back', () => {
-    const { result } = renderHook(() => useSelectedDate(useToday()));
+    const { result } = renderHook(() => useSelectedDate(useDayStart()));
     document.body.innerHTML = '<textarea></textarea>';
     document.querySelector('textarea')!.focus();
     jumpTo(at(11, 0, 1));

@@ -50,12 +50,6 @@ const useClock = <T extends string | number>(read: (now: Date) => T): T => {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 };
 
-/** The current calendar day (local midnight). Re-renders when the date changes. */
-export const useToday = (): Date => {
-  const dateStr = useClock(getLocalIsoDate);
-  return useMemo(() => parseLocalIsoDate(dateStr), [dateStr]);
-};
-
 /** When the user's current day began, by their start-of-day setting. Re-renders on a new day. */
 export const useDayStart = (): Date => {
   const { user } = useAuthStore();

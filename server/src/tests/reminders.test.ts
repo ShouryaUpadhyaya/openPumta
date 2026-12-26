@@ -94,6 +94,20 @@ describe('runDueReminders', () => {
     expect(mine().map((m) => m.title)).toEqual(['Time for Read']);
   });
 
+  it('files a review reminder after midnight under the day that is ending', async () => {
+    await prisma.user.update({ where: { id: user.id }, data: { reviewReminderTime: '00:30' } });
+    const at = new Date('2026-11-10T19:00:30Z'); // 00:30:30 IST on the 11th
+    await prisma.dailyRating.create({
+      data: { userId: user.id, rating: 4, date: new Date('2026-11-10T00:00:00Z') },
+    });
+    await runDueReminders(at, send);
+    expect(mine()).toHaveLength(0);
+
+    await prisma.dailyRating.deleteMany({ where: { userId: user.id } });
+    await runDueReminders(at, send);
+    expect(mine().map((m) => m.title)).toEqual(['Daily review']);
+  });
+
   it('sends nothing to users without a channel', async () => {
     await prisma.user.update({ where: { id: user.id }, data: { ntfyTopic: null } });
     await runDueReminders(new Date('2026-11-10T01:30:30Z'), send);
@@ -148,6 +162,12 @@ describe('upcomingReminders', () => {
     expect(list).toContain(`habit:${habitId('Read')}:2026-11-11`);
     expect(list).not.toContain('review:2026-11-10');
     expect(list).toContain('review:2026-11-11');
+  });
+
+  it('plans a review reminder after midnight for the day that is ending', async () => {
+    await prisma.user.update({ where: { id: user.id }, data: { reviewReminderTime: '00:30' } });
+    const list = await upcomingReminders(user.id, 1, now);
+    expect(list.find((r) => r.id === 'review:2026-11-10')?.at).toBe('2026-11-10T19:00:00.000Z');
   });
 
   it('files a reminder before start of day under the logical day that is ending', async () => {

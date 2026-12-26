@@ -8,7 +8,7 @@ import {
   type Recipient,
   type ReminderMessage,
 } from './channels.js';
-import { addDays, dayWindow, localDate, logicalDate, reminderInstant } from './time.js';
+import { addDays, dayWindow, logicalDate, reminderInstant } from './time.js';
 
 /**
  * Reminder scheduler. Once a minute it works out which reminders are due in each user's own
@@ -84,8 +84,7 @@ async function remindUser(user: Candidate, now: Date, send: Send): Promise<numbe
   let sent = 0;
 
   if (user.reviewReminderTime) {
-    // The review page files reviews by calendar date, so the review "day" starts at midnight
-    const date = dueDate(user.reviewReminderTime, now, user.timezone, '00:00');
+    const date = dueDate(user.reviewReminderTime, now, user.timezone, user.startOfDay);
     if (date) {
       const review = await prisma.dailyRating.findUnique({
         where: { userId_date: { userId: user.id, date: new Date(`${date}T00:00:00Z`) } },
@@ -190,9 +189,8 @@ export async function upcomingReminders(
     });
   };
 
+  const today = logicalDate(now, tz, startOfDay);
   if (user.reviewReminderTime) {
-    // Reviews go by calendar date (see remindUser)
-    const today = localDate(now, tz);
     const reviews = await prisma.dailyRating.findMany({
       where: { userId, date: { gte: new Date(`${today}T00:00:00Z`) } },
       select: { date: true },
@@ -203,13 +201,12 @@ export async function upcomingReminders(
       if (reviewed.has(date)) continue;
       add(
         `review:${date}`,
-        reminderInstant(date, user.reviewReminderTime, tz, '00:00'),
+        reminderInstant(date, user.reviewReminderTime, tz, startOfDay),
         reviewMessage(),
       );
     }
   }
 
-  const today = logicalDate(now, tz, startOfDay);
   const logs = await prisma.habitTimeLog.findMany({
     where: {
       habitId: { in: user.habits.map((h) => h.id) },

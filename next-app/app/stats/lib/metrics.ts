@@ -580,9 +580,10 @@ export function computeAllMetricsBundle(
   todos: any[],
   ratingStats: any,
   focusDays: { date: string }[],
+  dayOf: DayOf = getLocalIsoDate,
 ) {
   const focusTrend = computeFocusTrend(statsData?.focusTimeArray || []);
-  const habitStreaks = computeHabitStreaks(habitsData || []);
+  const habitStreaks = computeHabitStreaks(habitsData || [], dayOf);
   const overallHabitConsistency = habitStreaks.length
     ? Math.round(
         habitStreaks.reduce((s: number, h: any) => s + h.consistency, 0) / habitStreaks.length,
@@ -594,7 +595,7 @@ export function computeAllMetricsBundle(
     ratingStats?.weeklyAverage ?? null,
     overallHabitConsistency,
   );
-  const goalProgress = computeGoalProgress(subjects);
+  const goalProgress = computeGoalProgress(subjects, dayOf);
   const avgGoalPct = goalProgress.length
     ? Math.round(goalProgress.reduce((s: number, g: any) => s + g.pct, 0) / goalProgress.length)
     : 0;
@@ -603,7 +604,7 @@ export function computeAllMetricsBundle(
   // Compute new BlockNote review metrics
   const reviewHistory = ratingStats?.history || [];
   const todayContent =
-    reviewHistory.find((h: any) => h.date.startsWith(getLocalIsoDate(new Date())))?.content || [];
+    reviewHistory.find((h: any) => h.date.startsWith(dayOf(new Date())))?.content || [];
 
   return {
     generatedAt: new Date().toISOString(),
@@ -626,7 +627,7 @@ export function computeAllMetricsBundle(
       sessionStats: computeSessionStats(subjects),
       peakHours: computePeakHours(subjects),
       dayOfWeekPattern: computeDayOfWeekPattern(subjects),
-      focusStreak: computeFocusStreak(focusDays),
+      focusStreak: computeFocusStreak(focusDays, dayOf),
       implicitBreaks: computeImplicitBreaks(subjects),
       contextSwitching: computeContextSwitching(subjects),
       taskStatusDistribution: computeTaskStatusDistribution(todos),
@@ -641,7 +642,7 @@ export function computeAllMetricsBundle(
       habitIdentity: computeIdentityMilestones(habitsData),
       checkboxAnalytics: computeCheckboxAnalytics(reviewHistory),
       correlationInsights: computeCorrelationInsights(reviewHistory),
-      reviewStreaks: computeReviewStreaks(reviewHistory),
+      reviewStreaks: computeReviewStreaks(reviewHistory, dayOf),
     },
     mood: ratingStats,
   };
@@ -832,7 +833,7 @@ export function computeCorrelationInsights(history: any[]) {
     .sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
 }
 
-export function computeReviewStreaks(history: any[]) {
+export function computeReviewStreaks(history: any[], dayOf: DayOf = getLocalIsoDate) {
   if (!history?.length) return { currentStreak: 0, longestStreak: 0, consistency: 0 };
 
   // A review is counted if rating > 0 OR content has checkboxes OR content is a non-empty array OR content is a non-empty object
@@ -863,7 +864,7 @@ export function computeReviewStreaks(history: any[]) {
       .map(reviewDay),
   );
 
-  const currentStreak = countStreak(activeDays, getLocalIsoDate());
+  const currentStreak = countStreak(activeDays, dayOf(new Date()));
 
   // Calc longest streak by sorting active days
   const sortedDays = Array.from(activeDays).sort();

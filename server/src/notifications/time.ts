@@ -86,12 +86,6 @@ export function zonedTime(dateStr: string, time: string, tz: string): Date {
   return new Date(second);
 }
 
-/** Calendar date of `at` in `tz` */
-export const localDate = (at: Date, tz: string): string => {
-  const p = localParts(at, tz);
-  return toDateStr(p.year, p.month, p.day);
-};
-
 /** Logical day containing `at`: before `startOfDay` it is still the previous date */
 export function logicalDate(at: Date, tz: string, startOfDay: string): string {
   const p = localParts(at, tz);
