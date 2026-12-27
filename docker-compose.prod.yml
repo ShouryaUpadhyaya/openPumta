@@ -29,7 +29,7 @@ services:
   web:
     build:
       context: .
-      dockerfile: next-app/Dockerfile
+      dockerfile: next-app/dockerfile
     env_file:
       - next-app/.env
     environment:
